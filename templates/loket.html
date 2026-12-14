@@ -1,0 +1,697 @@
+{% extends "base.html" %}
+
+{% block title %}Portal Loket{% endblock %}
+
+{% block content %}
+<!-- HERO BENTO -->
+<section class="hero-bento">
+    <div class="hero-top">
+        <div>
+            <span class="eyebrow">&bull; PORTAL PETUGAS LOKET</span>
+            <h1>Pelayanan validasi &amp; penetapan pajak.</h1>
+            <p class="hero-desc">Selamat bertugas, <strong>{{ session.get('user_name', 'Petugas Loket') }}</strong>. Kelola validasi cek fisik, penetapan PKB, dan verifikasi pembayaran wajib pajak dalam satu kendali terpadu.</p>
+            <div class="hero-actions">
+                <button type="button" data-scroll="#tahap-penetapan" class="btn btn-lime">
+                    <span>Tetapkan Pajak Baru</span>
+                    <span class="arrow-circle">
+                        <svg class="arrow-right-dynamic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M5 12l14 0"/>
+                            <path d="M13 18l6 -6"/>
+                            <path d="M13 6l6 6"/>
+                        </svg>
+                    </span>
+
+                </button>
+                <button type="button" data-scroll="#tahap-pelunasan" class="btn btn-ghost">Konfirmasi Pembayaran</button>
+                {% if session.get('user_role') == 'admin' %}
+                    <a href="{{ url_for('portal_admin') }}" class="btn btn-dark btn-sm">Kembali ke Admin</a>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="hero-widgets">
+            <div class="widget-card widget-blue">
+                <div>
+                    <span class="widget-label">Kendaraan Terdaftar</span>
+                    <div class="widget-value">{{ total_kendaraan }} Unit</div>
+                    <span class="widget-sub">{{ total_tervalidasi }} sudah tervalidasi, {{ total_kendaraan - total_tervalidasi }} menunggu cek fisik</span>
+                </div>
+            </div>
+
+            <div class="widget-card widget-dark">
+                <div class="widget-dark-top">
+                    <div class="widget-badge-row">
+                        <span class="dot-lime"></span>
+                        <span class="widget-label">Status Verifikasi</span>
+                    </div>
+                    <h3>Pengesahan <span class="text-lime">e-TBPKP</span> instan.</h3>
+                </div>
+                <p>Bukti pelunasan sah diterbitkan otomatis setelah pembayaran terkonfirmasi.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- TAHAP 1: VALIDASI CEK FISIK KENDARAAN -->
+<section id="validasi-kendaraan" class="card">
+    <div class="section-header-split">
+        <div>
+            <span class="eyebrow">&bull; VERIFIKASI BERKAS</span>
+            <h2>Validasi Cek Fisik &amp; STNK Kendaraan ({{ total_kendaraan }})</h2>
+        </div>
+        <p class="section-sub">Pastikan nomor rangka dan nomor mesin sesuai berkas fisik sebelum melakukan penetapan tagihan tahunan.</p>
+    </div>
+
+    <!-- Bar Pencarian & Dropdown Sort By -->
+    <form method="GET" id="filterKendaraanForm" class="search-sort-bar">
+        <input type="hidden" name="page" id="pageKendaraanInput" value="1">
+        <div class="search-box">
+            <input type="text" name="q" id="searchKendaraan" value="{{ search }}" placeholder="Cari Nomor Polisi, Nama Pemilik, atau NIK..." autocomplete="off">
+        </div>
+        <div class="sort-box">
+            <select name="sort" id="sortKendaraanSelect" onchange="this.form.submit()">
+                <option value="" {% if not sort %}selected{% endif %}>Urutkan: Default</option>
+                <option value="nopol-asc" {% if sort == 'nopol-asc' %}selected{% endif %}>No. Polisi (A &rarr; Z)</option>
+                <option value="nopol-desc" {% if sort == 'nopol-desc' %}selected{% endif %}>No. Polisi (Z &rarr; A)</option>
+                <option value="nama-asc" {% if sort == 'nama-asc' %}selected{% endif %}>Nama Pemilik (A &rarr; Z)</option>
+                <option value="nama-desc" {% if sort == 'nama-desc' %}selected{% endif %}>Nama Pemilik (Z &rarr; A)</option>
+                <option value="status-asc" {% if sort == 'status-asc' %}selected{% endif %}>Status Cek Fisik (Belum &rarr; Tervalidasi)</option>
+                <option value="status-desc" {% if sort == 'status-desc' %}selected{% endif %}>Status Cek Fisik (Tervalidasi &rarr; Belum)</option>
+                <option value="tahun-desc" {% if sort == 'tahun-desc' %}selected{% endif %}>Tahun Pembuatan (Terbaru)</option>
+                <option value="tahun-asc" {% if sort == 'tahun-asc' %}selected{% endif %}>Tahun Pembuatan (Terlama)</option>
+            </select>
+        </div>
+    </form>
+
+    <!-- PANEL LAPORAN VALIDASI BERKAS -->
+    <div class="report-panel" id="laporan-validasi">
+        <div class="report-panel-copy">
+            <span class="eyebrow">&bull; LAPORAN VALIDASI</span>
+            <strong>Unduh laporan validasi berkas</strong>
+            <span>Rekap cek fisik kendaraan dalam kurun harian, mingguan, atau bulanan. Tersedia PDF dan Excel.</span>
+        </div>
+        <form method="GET" action="{{ url_for('loket_laporan_validasi') }}" class="report-form">
+            <div class="report-field">
+                <label for="laporanPeriode">Periode</label>
+                <select id="laporanPeriode" name="periode">
+                    <option value="harian" selected>Harian</option>
+                    <option value="mingguan">Mingguan</option>
+                    <option value="bulanan">Bulanan</option>
+                </select>
+            </div>
+            <div class="report-field">
+                <label for="laporanTanggal">Tanggal Acuan</label>
+                <input type="date" id="laporanTanggal" name="tanggal" value="{{ today_iso }}">
+            </div>
+            <div class="report-actions">
+                <button type="submit" name="format" value="html" formtarget="_blank" class="btn btn-ghost btn-sm" data-tooltip="Pratinjau laporan">Pratinjau</button>
+                <button type="submit" name="cetak" value="1" formtarget="_blank" class="btn btn-dark btn-sm" data-tooltip="Cetak laporan">Cetak</button>
+                <button type="submit" name="format" value="pdf" formtarget="_blank" class="btn btn-dark btn-sm" data-tooltip="Unduh laporan PDF">Unduh PDF</button>
+                <button type="submit" name="format" value="xlsx" formtarget="_blank" class="btn btn-lime btn-sm" data-tooltip="Unduh laporan Excel">Unduh Excel</button>
+            </div>
+        </form>
+    </div>
+
+    <div class="table-wrapper">
+        <table id="tabelKendaraan" class="tabel-loket-kendaraan">
+            <thead>
+                <tr>
+                    <th>No. Polisi</th>
+                    <th>Pemilik (NIK)</th>
+                    <th>Merk / Tipe</th>
+                    <th>No. Rangka / Mesin</th>
+                    <th>Status Cek Fisik</th>
+                    <th>Aksi</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for k in kendaraan_list %}
+                <tr class="baris-data">
+                    <td><span class="tag-code">{{ k.NO_POLISI }}</span></td>
+                    <td>
+                        <strong>{{ k.NAMA_LENGKAP }}</strong><br>
+                        <span style="font-size: 12px; color: var(--text-muted);">{{ k.NIK }}</span>
+                    </td>
+                    <td>{{ k.MERK_TIPE }} ({{ k.TAHUN_PEMBUATAN }})</td>
+                    <td style="font-size: 12px; color: var(--text-muted);">
+                        R: {{ k.NO_RANGKA }}<br>
+                        M: {{ k.NO_MESIN }}
+                    </td>
+                    <td>
+                        {% if k.STATUS_CEK_FISIK == 'Tervalidasi' %}
+                            <span class="pill pill-green">{{ k.STATUS_CEK_FISIK }}</span>
+                        {% else %}
+                            <span class="pill pill-amber">{{ k.STATUS_CEK_FISIK }}</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if k.STATUS_CEK_FISIK != 'Tervalidasi' %}
+                        <form action="{{ url_for('loket_validasi_fisik', no_polisi=k.NO_POLISI) }}" method="POST">
+                            <button type="submit" class="btn btn-lime btn-sm">Validasi Fisik</button>
+                        </form>
+                        {% else %}
+                            <span style="font-size: 12px; font-weight: 700; color: var(--green-deep);"><svg class="icon-tabler" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5l10 -10"/></svg> Siap Ditetapkan</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="6" style="text-align: center; color: var(--text-muted);">
+                        {% if search %}
+                            Tidak ada data kendaraan yang cocok dengan pencarian "<strong>{{ search }}</strong>".
+                        {% else %}
+                            Belum ada data kendaraan masuk.
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Kontrol Offset-Based Pagination -->
+    {% if total_kendaraan > 0 %}
+    <div class="pagination-wrapper">
+        <div class="pagination-box">
+            <span class="page-item page-label">Pages</span>
+
+            {% if page > 1 %}
+                <a href="{{ url_for(request.endpoint, page=page-1, q=search, sort=sort) }}#validasi-kendaraan" class="page-item page-link"><svg class="icon-tabler" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6l6 6"/></svg> Sebelumnya</a>
+            {% endif %}
+
+            {% for p in range(1, total_pages + 1) %}
+                {% if p == 1 or p == total_pages or (p >= page - 1 and p <= page + 1) or (page <= 2 and p <= 3) %}
+                    {% if p == page %}
+                        <span class="page-item page-active">{{ p }}</span>
+                    {% else %}
+                        <a href="{{ url_for(request.endpoint, page=p, q=search, sort=sort) }}#validasi-kendaraan" class="page-item page-link">{{ p }}</a>
+                    {% endif %}
+                {% elif (p == page - 2 and page > 3) or (p == page + 2 and page < total_pages - 1) %}
+                    <span class="page-item page-dots">...</span>
+                {% endif %}
+            {% endfor %}
+
+            {% if page < total_pages %}
+                <a href="{{ url_for(request.endpoint, page=page+1, q=search, sort=sort) }}#validasi-kendaraan" class="page-item page-link">Berikutnya <svg class="icon-tabler" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6l-6 6"/></svg></a>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+</section>
+<script>
+    const filterKendaraanForm = document.getElementById("filterKendaraanForm");
+    const searchKendaraanInput = document.getElementById("searchKendaraan");
+
+    let typingKendaraanTimer;
+    if (searchKendaraanInput && filterKendaraanForm) {
+        searchKendaraanInput.addEventListener("input", () => {
+            clearTimeout(typingKendaraanTimer);
+            typingKendaraanTimer = setTimeout(() => {
+                document.getElementById("pageKendaraanInput").value = 1;
+                filterKendaraanForm.submit();
+            }, 450);
+        });
+
+        // Kembalikan fokus & posisi kursor setelah reload halaman
+        if (searchKendaraanInput.value) {
+            searchKendaraanInput.focus();
+            const len = searchKendaraanInput.value.length;
+            searchKendaraanInput.setSelectionRange(len, len);
+        }
+    }
+</script>
+
+<!-- TAHAP 2: PENETAPAN PAJAK TAHUNAN -->
+<section id="tahap-penetapan" class="card">
+    <div class="section-header-split">
+        <div>
+            <span class="eyebrow">&bull; SKPD / PENETAPAN TAGIHAN</span>
+            <h2>Penetapan Pajak Kendaraan Tahunan</h2>
+        </div>
+        <p class="section-sub">Hanya kendaraan berstatus <strong>Tervalidasi</strong> yang dapat dipilih untuk diterbitkan kode bayarnya.</p>
+    </div>
+
+    <form action="{{ url_for('tetapkan_pajak') }}" method="POST">
+        <div class="form-grid">
+            <div class="form-group">
+                <label for="selectNopol">Kendaraan (No. Polisi) *</label>
+                <select id="selectNopol" name="NO_POLISI" required>
+                    <option value="">-- Pilih Kendaraan Tervalidasi --</option>
+                    {% for k in kendaraan_list %}
+                        {% if k.STATUS_CEK_FISIK == 'Tervalidasi' %}
+                            <option value="{{ k.NO_POLISI }}">{{ k.NO_POLISI }} - {{ k.NAMA_LENGKAP }}</option>
+                        {% else %}
+                            <option value="{{ k.NO_POLISI }}" disabled>{{ k.NO_POLISI }} - {{ k.NAMA_LENGKAP }} (Belum Cek Fisik)</option>
+                        {% endif %}
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="selectTarif">Golongan Tarif PKB &amp; SWDKLLJ *</label>
+                <select id="selectTarif" name="ID_TARIF" required onchange="hitungSimulasiDenda()">
+                    <option value="" data-pkb="0" data-swd="0">-- Pilih Tarif Kendaraan --</option>
+                    {% for t in tarif_list %}
+                        <option value="{{ t.ID_TARIF }}" data-pkb="{{ t.TARIF_PKB }}" data-swd="{{ t.TARIF_SWDKLLJ }}">
+                            #{{ t.ID_TARIF }} - {{ t.KETERANGAN or t.GOLONGAN or 'Tarif' }} (PKB Rp {{ "{:,.0f}".format(t.TARIF_PKB) }})
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="inputTahunPajak">Tanggal / Tahun Pajak *</label>
+                <input type="date" id="inputTahunPajak" name="TAHUN_PAJAK" required>
+            </div>
+
+
+            <div class="form-group">
+                <label for="inputJatuhTempo">Tanggal Jatuh Tempo STNK *</label>
+                <input type="date" id="inputJatuhTempo" name="TGL_JATUH_TEMPO" required onchange="hitungSimulasiDenda()">
+            </div>
+        </div>
+
+        <!-- BENTO 4 PREVIEW KALKULASI -->
+        <div class="bento-stats-4" style="margin-top: 22px;">
+            <div class="bento-box bg-soft">
+                <span class="box-label">Pokok PKB</span>
+                <div class="box-number" id="prevPkb" style="font-size: 20px;">Rp 0</div>
+                <span class="box-foot">Tarif dasar PKB</span>
+            </div>
+            <div class="bento-box bg-soft">
+                <span class="box-label">SWDKLLJ</span>
+                <div class="box-number" id="prevSwd" style="font-size: 20px;">Rp 0</div>
+                <span class="box-foot">Sumbangan wajib</span>
+            </div>
+            <div class="bento-box bg-lime-card">
+                <span class="box-label" style="color: var(--green-ink);">Estimasi Denda (2%/bln)</span>
+                <div class="box-number" id="prevDenda" style="font-size: 18px;">0 bln (Rp 0)</div>
+                <span class="box-foot" style="color: var(--green-ink);">Otomatis sesuai JT</span>
+            </div>
+            <div class="bento-box bg-blue-card">
+                <span class="box-label">Total Tagihan</span>
+                <div class="box-number" id="prevTotal" style="font-size: 20px;">Rp 0</div>
+                <span class="box-foot">Pokok + SWD + Denda</span>
+            </div>
+        </div>
+
+        <div style="display: flex; justify-content: flex-end; margin-top: 16px;">
+            <button type="submit" class="btn btn-lime">
+                <span>Simpan Penetapan Pajak</span>
+                <span class="arrow-circle">
+                    <svg class="arrow-right-dynamic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M5 12l14 0"/>
+                        <path d="M13 18l6 -6"/>
+                        <path d="M13 6l6 6"/>
+                    </svg>
+                </span>
+
+            </button>
+        </div>
+    </form>
+</section>
+
+<!-- TAHAP 3: DAFTAR TAGIHAN & KONFIRMASI PEMBAYARAN -->
+<section id="tahap-pelunasan" class="card">
+    <div class="section-header-split" style="display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; width: 100%;">
+        <div>
+            <span class="eyebrow">&bull; VALIDASI PELUNASAN</span>
+            <h2>Daftar Tagihan &amp; Konfirmasi Pembayaran ({{ total_penetapan }})</h2>
+            <p class="section-sub" style="margin-top: 8px;">Unggah foto bukti pembayaran (JPG/PNG/WEBP/PDF, maks. 5 MB) untuk mengesahkan status transaksi menjadi <strong>Lunas</strong>.</p>
+        </div>
+        <button type="button" onclick="bukaModalBukti()" class="btn btn-dark btn-sm" style="white-space: nowrap; flex-shrink: 0;">
+            Lihat Bukti Bayar
+        </button>
+    </div>
+
+    <!-- Bar Pencarian & Dropdown Sort By Tagihan -->
+    <form method="GET" id="filterTagihanForm" class="search-sort-bar">
+        <!-- Pertahankan parameter filter & halaman tabel kendaraan -->
+        <input type="hidden" name="page" value="{{ page }}">
+        <input type="hidden" name="q" value="{{ search }}">
+        <input type="hidden" name="sort" value="{{ sort }}">
+        <input type="hidden" name="page_t" id="pageTagihanInput" value="1">
+
+        <div class="search-box">
+            <input type="text" name="q_t" id="searchTagihan" value="{{ search_t }}" placeholder="Cari Kode Bayar, No. Transaksi, Nama, atau No. Polisi..." autocomplete="off">
+        </div>
+        <div class="sort-box">
+            <select name="sort_t" id="sortTagihanSelect" onchange="this.form.submit()">
+                <option value="" {% if not sort_t %}selected{% endif %}>Urutkan: Terbaru</option>
+                <option value="tgl-desc" {% if sort_t == 'tgl-desc' %}selected{% endif %}>Penetapan (Terbaru &rarr; Terlama)</option>
+                <option value="tgl-asc" {% if sort_t == 'tgl-asc' %}selected{% endif %}>Penetapan (Terlama &rarr; Terbaru)</option>
+                <option value="nopol-asc" {% if sort_t == 'nopol-asc' %}selected{% endif %}>No. Polisi (A &rarr; Z)</option>
+                <option value="nopol-desc" {% if sort_t == 'nopol-desc' %}selected{% endif %}>No. Polisi (Z &rarr; A)</option>
+                <option value="nama-asc" {% if sort_t == 'nama-asc' %}selected{% endif %}>Nama Pemilik (A &rarr; Z)</option>
+                <option value="nama-desc" {% if sort_t == 'nama-desc' %}selected{% endif %}>Nama Pemilik (Z &rarr; A)</option>
+                <option value="status-asc" {% if sort_t == 'status-asc' %}selected{% endif %}>Status (Belum Lunas &rarr; Lunas)</option>
+                <option value="status-desc" {% if sort_t == 'status-desc' %}selected{% endif %}>Status (Lunas &rarr; Belum Lunas)</option>
+                <option value="jt-asc" {% if sort_t == 'jt-asc' %}selected{% endif %}>Jatuh Tempo (Terdekat)</option>
+                <option value="jt-desc" {% if sort_t == 'jt-desc' %}selected{% endif %}>Jatuh Tempo (Terjauh)</option>
+            </select>
+        </div>
+    </form>
+
+    <div class="table-wrapper">
+        <table id="tabelTagihan" class="tabel-loket-tagihan">
+            <thead>
+                <tr>
+                    <th>No. Transaksi &amp; Kode Bayar</th>
+                    <th>Kendaraan &amp; Pemilik</th>
+                    <th>Tahun &amp; Jatuh Tempo</th>
+                    <th>Rincian Biaya</th>
+                    <th>Status</th>
+                    <th>Validasi Pelunasan</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in penetapan_list %}
+                {% set pkb = (p.POKOK_PKB or 0)|float %}
+                {% set swd = (p.TARIF_SWDKLLJ or 0)|float %}
+                {% set denda = (p.NOMINAL_DENDA_PKB or 0)|float %}
+                {% set total = pkb + swd + denda %}
+                <tr class="baris-data">
+                    <td>
+                        <strong>{{ p.NO_TRANSAKSI or '-' }}</strong><br>
+                        <span class="tag-code" style="display: inline-block; margin-top: 4px;">{{ p.KODE_BAYAR or '-' }}</span>
+                    </td>
+                    <td>
+                        <strong>{{ p.NO_POLISI }}</strong><br>
+                        <span style="font-size: 12px; color: var(--text-muted);">{{ p.NAMA_LENGKAP }}</span>
+                    </td>
+                    <td style="font-size: 12.5px;">
+                        <strong>Tahun {{ p.TAHUN_PAJAK }}</strong><br>
+                        <span style="color: var(--text-muted);">JT: {{ p.TGL_JATUH_TEMPO }}</span>
+                        {% if (p.BULAN_TELAT or 0) > 0 %}
+                            <br><span style="color: var(--green-ink); background: var(--amber-soft); padding: 2px 9px; border-radius: 999px; font-weight: 700; display: inline-block; margin-top: 3px;">Telat {{ p.BULAN_TELAT }} bln</span>
+                        {% endif %}
+                    </td>
+                    <td style="font-size: 12.5px;">
+                        PKB: Rp {{ "{:,.0f}".format(pkb) }}<br>
+                        SWD: Rp {{ "{:,.0f}".format(swd) }}<br>
+                        Denda: Rp {{ "{:,.0f}".format(denda) }}<br>
+                        <strong>Total: Rp {{ "{:,.0f}".format(total) }}</strong>
+                    </td>
+                    <td>
+                        {% if p.STATUS_BAYAR == 'Lunas' %}
+                            <span class="pill pill-green">Lunas</span>
+                        {% else %}
+                            <span class="pill pill-amber">{{ p.STATUS_BAYAR or 'Belum Lunas' }}</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if p.STATUS_BAYAR != 'Lunas' and p.NO_TRANSAKSI %}
+                        {% set file_id = 'buktiFoto-' ~ loop.index %}
+                        <form action="{{ url_for('konfirmasi_bayar', no_transaksi=p.NO_TRANSAKSI) }}" method="POST" enctype="multipart/form-data" class="form-upload-bukti">
+                            <input type="file" id="{{ file_id }}" name="bukti_foto" accept=".png,.jpg,.jpeg,.webp,.pdf" required class="file-picker-input" onchange="updateFilePicker(this)">
+                            <label for="{{ file_id }}" class="file-picker">
+                                <span class="file-picker-icon" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M5 7h1a2 2 0 0 0 2 -2a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1a2 2 0 0 0 2 2h1a2 2 0 0 1 2 2v9a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-9a2 2 0 0 1 2 -2"/>
+                                        <path d="M9 13a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/>
+                                    </svg>
+                                </span>
+                                <span class="file-picker-text" data-placeholder="Pilih foto bukti">Pilih foto bukti</span>
+                            </label>
+                            <button type="submit" class="btn btn-lime btn-sm file-submit-btn" disabled>Sah-kan Lunas</button>
+                        </form>
+                        {% elif p.STATUS_BAYAR == 'Lunas' %}
+                        <a href="{{ url_for('cetak_bukti_bayar', no_transaksi=p.NO_TRANSAKSI) }}" target="_blank" class="btn btn-dark btn-sm">
+                            Cetak e-TBPKP
+                        </a>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="6" style="text-align: center; color: var(--text-muted);">
+                        {% if search_t %}
+                            Tidak ada data tagihan yang cocok dengan pencarian "<strong>{{ search_t }}</strong>".
+                        {% else %}
+                            Belum ada penetapan pajak yang tersimpan.
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Kontrol Offset-Based Pagination Tagihan -->
+    {% if total_penetapan > 0 %}
+    <div class="pagination-wrapper">
+        <div class="pagination-box">
+            <span class="page-item page-label">Pages</span>
+
+            {% if page_t > 1 %}
+                <a href="{{ url_for(request.endpoint, page=page, q=search, sort=sort, page_t=page_t-1, q_t=search_t, sort_t=sort_t) }}#tahap-pelunasan" class="page-item page-link"><svg class="icon-tabler" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6l6 6"/></svg> Sebelumnya</a>
+            {% endif %}
+
+            {% for p in range(1, total_pages_t + 1) %}
+                {% if p == 1 or p == total_pages_t or (p >= page_t - 1 and p <= page_t + 1) or (page_t <= 2 and p <= 3) %}
+                    {% if p == page_t %}
+                        <span class="page-item page-active">{{ p }}</span>
+                    {% else %}
+                        <a href="{{ url_for(request.endpoint, page=page, q=search, sort=sort, page_t=p, q_t=search_t, sort_t=sort_t) }}#tahap-pelunasan" class="page-item page-link">{{ p }}</a>
+                    {% endif %}
+                {% elif (p == page_t - 2 and page_t > 3) or (p == page_t + 2 and page_t < total_pages_t - 1) %}
+                    <span class="page-item page-dots">...</span>
+                {% endif %}
+            {% endfor %}
+
+            {% if page_t < total_pages_t %}
+                <a href="{{ url_for(request.endpoint, page=page, q=search, sort=sort, page_t=page_t+1, q_t=search_t, sort_t=sort_t) }}#tahap-pelunasan" class="page-item page-link">Berikutnya <svg class="icon-tabler" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6l-6 6"/></svg></a>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+</section>
+
+<script>
+    // Debounce Search Server-Side untuk Daftar Tagihan & Pelunasan
+    const filterTagihanForm = document.getElementById("filterTagihanForm");
+    const searchTagihanInput = document.getElementById("searchTagihan");
+
+    let typingTagihanTimer;
+    if (searchTagihanInput && filterTagihanForm) {
+        searchTagihanInput.addEventListener("input", () => {
+            clearTimeout(typingTagihanTimer);
+            typingTagihanTimer = setTimeout(() => {
+                document.getElementById("pageTagihanInput").value = 1;
+                filterTagihanForm.submit();
+            }, 450);
+        });
+
+        // Kembalikan fokus & posisi kursor ke input tagihan setelah reload
+        if (searchTagihanInput.value) {
+            searchTagihanInput.focus();
+            const len = searchTagihanInput.value.length;
+            searchTagihanInput.setSelectionRange(len, len);
+        }
+    }
+</script>
+<!-- ==========================================================================
+     MODAL POP-UP GALERI BUKTI BAYAR
+     ========================================================================== -->
+<div id="modalGaleriBukti" class="modal-backdrop" onclick="if(event.target === this) tutupModalBukti()">
+    <div class="modal-box" style="max-width: 960px; max-height: 90vh; display: flex; flex-direction: column; overflow: hidden;">
+        <!-- Header Pop-up -->
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; border-bottom: 1px solid var(--border-light); padding-bottom: 14px;">
+            <div>
+                <span class="eyebrow" style="margin-bottom: 4px;">&bull; ARSIP DOKUMEN VALIDASI</span>
+                <h2 style="font-size: 20px;">Galeri Bukti Pembayaran</h2>
+            </div>
+            <button type="button" onclick="tutupModalBukti()" class="btn btn-red btn-sm">Tutup</button>
+        </div>
+
+        <!-- Bar Filter No. Polisi & Sort By -->
+        <div style="display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 18px;">
+            <div class="search-bar" style="flex: 1; min-width: 240px; margin-bottom: 0;">
+                <input type="text" id="filterNopolBukti" onkeyup="renderGaleriBukti()" placeholder="Filter sesuai Nomor Polisi (misal: S 1234 AB)...">
+            </div>
+            <div class="form-group" style="min-width: 240px;">
+                <select id="sortBuktiSelect" onchange="renderGaleriBukti()" style="padding: 11px 14px; border-radius: var(--radius-pill);">
+                    <option value="tanggal_desc">Urutkan: Tanggal (Terbaru)</option>
+                    <option value="tanggal_asc">Urutkan: Tanggal (Terlama)</option>
+                    <option value="nama_asc">Urutkan: Nama (A - Z)</option>
+                    <option value="nama_desc">Urutkan: Nama (Z - A)</option>
+                    <option value="nik_asc">Urutkan: NIK (A - Z)</option>
+                    <option value="nopol_asc">Urutkan: No. Polisi (A - Z)</option>
+                </select>
+            </div>
+        </div>
+
+        
+        <!-- Area Grid Foto Bukti Bayar (Menyimpan data langsung di atribut data-bukti) -->
+        <div id="containerGaleriBukti"
+             data-bukti='[
+                {% set ns = namespace(first=true) %}
+                {% for p in penetapan_list %}
+                    {% set status = p.get("STATUS_BAYAR") or "" %}
+                    {% set foto = p.get("BUKTI_FOTO") or "" %}
+                    {% if status == "Lunas" and foto %}
+                        {% if not ns.first %},{% endif %}
+                        {% set ns.first = false %}
+                        {
+                            "no_transaksi": {{ (p.get("NO_TRANSAKSI") or "-")|string|tojson|forceescape }},
+                            "nopol": {{ (p.get("NO_POLISI") or "-")|string|tojson|forceescape }},
+                            "nama": {{ (p.get("NAMA_LENGKAP") or "-")|string|tojson|forceescape }},
+                            "nik": {{ (p.get("NIK") or "-")|string|tojson|forceescape }},
+                            "tanggal": {{ (p.get("TGL_TRANSAKSI") or "")|string|tojson|forceescape }},
+                            "foto_url": {{ url_for("static", filename="uploads/bukti/" ~ foto)|tojson|forceescape }},
+                            "nama_file": {{ foto|string|tojson|forceescape }}
+                        }
+                    {% endif %}
+                {% endfor %}
+             ]'
+             style="overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; padding-right: 4px;">
+        </div>
+
+<!-- Pop-up Zoom Foto (Saat gambar bukti diklik) -->
+<div id="modalZoomBukti" class="modal-backdrop" style="z-index: 1050;" onclick="tutupZoomBukti()">
+    <div class="modal-box" style="max-width: 680px; text-align: center; padding: 18px;" onclick="event.stopPropagation()">
+        <img id="imgZoomBukti" src="" alt="Preview Bukti Bayar" style="max-width: 100%; max-height: 75vh; border-radius: 14px; object-fit: contain;">
+        <div id="captionZoomBukti" style="margin-top: 10px; font-size: 13px; font-weight: 700; color: var(--text-main);"></div>
+        <button type="button" onclick="tutupZoomBukti()" class="btn btn-dark btn-sm" style="margin-top: 12px;">Tutup Pratinjau</button>
+    </div>
+</div>
+
+<script>
+const dataBuktiBayar = JSON.parse(document.getElementById('containerGaleriBukti').dataset.bukti || '[]');
+function bukaModalBukti() {
+    document.getElementById('modalGaleriBukti').classList.add('aktif');
+    renderGaleriBukti();
+}
+
+function tutupModalBukti() {
+    document.getElementById('modalGaleriBukti').classList.remove('aktif');
+}
+
+function bukaZoomBukti(url, info) {
+    document.getElementById('imgZoomBukti').src = url;
+    document.getElementById('captionZoomBukti').textContent = info;
+    document.getElementById('modalZoomBukti').classList.add('aktif');
+}
+
+function tutupZoomBukti() {
+    document.getElementById('modalZoomBukti').classList.remove('aktif');
+}
+
+function renderGaleriBukti() {
+    const keywordNopol = document.getElementById('filterNopolBukti').value.toLowerCase().trim();
+    const sortBy = document.getElementById('sortBuktiSelect').value;
+    const container = document.getElementById('containerGaleriBukti');
+
+    // 1. Filter berdasarkan Nomor Polisi
+    let hasil = dataBuktiBayar.filter(item =>
+        item.nopol.toLowerCase().includes(keywordNopol)
+    );
+
+    // 2. Pengurutan (Sort)
+    hasil.sort((a, b) => {
+        if (sortBy === 'tanggal_desc') return b.tanggal.localeCompare(a.tanggal);
+        if (sortBy === 'tanggal_asc') return a.tanggal.localeCompare(b.tanggal);
+        if (sortBy === 'nama_asc') return a.nama.localeCompare(b.nama);
+        if (sortBy === 'nama_desc') return b.nama.localeCompare(a.nama);
+        if (sortBy === 'nik_asc') return a.nik.localeCompare(b.nik);
+        if (sortBy === 'nopol_asc') return a.nopol.localeCompare(b.nopol);
+        return 0;
+    });
+
+    // 3. Render kartu bukti
+    if (hasil.length === 0) {
+        container.innerHTML = `
+            <div style="grid-column: 1 / -1; text-align: center; padding: 36px 16px; color: var(--text-muted);">
+                Tidak ada foto bukti pembayaran yang sesuai dengan filter.
+            </div>`;
+        return;
+    }
+
+    container.innerHTML = hasil.map(item => `
+        <div style="border: 1px solid var(--border-light); border-radius: 16px; overflow: hidden; background: var(--bg-soft); display: flex; flex-direction: column;">
+            <div style="height: 170px; background: var(--bg-soft); cursor: pointer; overflow: hidden;"
+                 onclick="bukaZoomBukti('${item.foto_url}', '${item.nopol} - ${item.nama} (${item.tanggal})')">
+                <img src="${item.foto_url}" alt="Bukti ${item.nopol}"
+                     style="width: 100%; height: 100%; object-fit: cover; transition: transform 0.2s;"
+                     onmouseover="this.style.transform='scale(1.04)'"
+                     onmouseout="this.style.transform='scale(1)'">
+            </div>
+            <div style="padding: 14px; font-size: 12.5px; display: flex; flex-direction: column; gap: 4px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px;">
+                    <strong style="font-size: 14px; color: var(--text-main);">${item.nopol}</strong>
+                    <span class="pill pill-green" style="font-size: 11px;">${item.tanggal || '-'}</span>
+                </div>
+                <div style="font-weight: 700; color: var(--text-main);">${item.nama}</div>
+                <div style="color: var(--text-muted);">NIK: ${item.nik}</div>
+                <div style="color: var(--text-muted); font-size: 11.5px;">Trx: ${item.no_transaksi}</div>
+            </div>
+        </div>
+    `).join('');
+}
+</script>
+<script>
+    function formatRupiah(angka) {
+        return 'Rp ' + Math.round(angka).toLocaleString('id-ID');
+    }
+
+    function hitungSimulasiDenda() {
+        const select = document.getElementById('selectTarif');
+        const option = select.options[select.selectedIndex];
+        const pkb = parseFloat(option ? option.getAttribute('data-pkb') : 0) || 0;
+        const swd = parseFloat(option ? option.getAttribute('data-swd') : 0) || 0;
+        const tglStr = document.getElementById('inputJatuhTempo').value;
+
+        let bulanTelat = 0;
+        if (tglStr) {
+            const jt = new Date(tglStr + 'T00:00:00');
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            if (today > jt) {
+                bulanTelat = (today.getFullYear() - jt.getFullYear()) * 12 + (today.getMonth() - jt.getMonth());
+                if (today.getDate() > jt.getDate()) {
+                    bulanTelat += 1;
+                }
+                bulanTelat = Math.min(Math.max(bulanTelat, 1), 24);
+            }
+        }
+
+        const denda = Math.round(pkb * 0.02 * bulanTelat);
+        const total = pkb + swd + denda;
+
+        document.getElementById('prevPkb').textContent = formatRupiah(pkb);
+        document.getElementById('prevSwd').textContent = formatRupiah(swd);
+        document.getElementById('prevDenda').textContent = bulanTelat + ' bln (' + formatRupiah(denda) + ')';
+        document.getElementById('prevTotal').textContent = formatRupiah(total);
+    }
+
+    function updateFilePicker(input) {
+        const form = input.closest('form');
+        const label = form.querySelector('.file-picker');
+        const textEl = form.querySelector('.file-picker-text');
+        const submitBtn = form.querySelector('.file-submit-btn');
+
+        if (input.files && input.files.length > 0) {
+            let nama = input.files[0].name;
+            if (nama.length > 20) {
+                nama = nama.slice(0, 9) + '...' + nama.slice(-7);
+            }
+            textEl.textContent = nama;
+            label.classList.add('has-file');
+            submitBtn.disabled = false;
+        } else {
+            textEl.textContent = textEl.getAttribute('data-placeholder');
+            label.classList.remove('has-file');
+            submitBtn.disabled = true;
+        }
+    }
+
+    function filterTabel(inputId, tableId) {
+        const keyword = document.getElementById(inputId).value.toLowerCase();
+        const rows = document.querySelectorAll('#' + tableId + ' tbody tr.baris-data');
+        rows.forEach(function(row) {
+            row.style.display = row.textContent.toLowerCase().includes(keyword) ? '' : 'none';
+        });
+    }
+</script>
+{% endblock %}

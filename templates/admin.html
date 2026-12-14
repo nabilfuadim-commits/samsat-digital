@@ -1,0 +1,637 @@
+{% extends "base.html" %}
+
+{% block title %}Portal Admin{% endblock %}
+
+{% block content %}
+<!-- HERO BENTO -->
+<section class="hero-bento">
+    <div class="hero-top">
+        <div>
+            <span class="eyebrow">&bull; PORTAL ADMINISTRATOR</span>
+            <h1>Rekapitulasi kas &amp; manajemen sistem.</h1>
+            <p class="hero-desc">Administrator aktif: <strong>{{ session.get('user_name', 'Administrator') }}</strong>. Pantau realisasi penerimaan pajak, kelola akun petugas loket, dan tinjau master data Wajib Pajak.</p>
+            <div class="hero-actions">
+                <button type="button" data-scroll="#form-akun" class="btn btn-lime">
+                    <span>Tambah Petugas Loket</span>
+                    <span class="arrow-circle"><svg class="icon-tabler" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l14 0"/><path d="M13 18l6 -6"/><path d="M13 6l6 6"/></svg></span>
+                </button>
+                <button type="button" data-scroll="#manajemen-petugas-loket" class="btn btn-ghost">Kelola Petugas</button>
+                <button type="button" data-scroll="#bukti-transfer" class="btn btn-ghost">Pantau Bukti Transfer</button>
+                <button type="button" data-scroll="#master-wajib-pajak" class="btn btn-ghost">Data Wajib Pajak</button>
+                <a href="{{ url_for('portal_loket') }}" class="btn btn-dark btn-sm">Buka Portal Loket</a>
+            </div>
+        </div>
+
+        <div class="hero-widgets">
+            <div class="widget-card widget-lime">
+                <div>
+                    <span class="widget-label" style="color: var(--green-ink);">Pendapatan Lunas</span>
+                    <div class="widget-value" style="font-size: 21px;">Rp {{ "{:,.0f}".format((rekap.total_pendapatan or 0)|float) }}</div>
+                    <span class="widget-sub" style="color: var(--green-ink);">PKB + SWDKLLJ + Denda, dari {{ (rekap.total_transaksi or 0)|int }} transaksi tercatat</span>
+                </div>
+            </div>
+
+            <div class="widget-card widget-dark">
+                <div>
+                    <span class="dot-lime"></span>
+                    <h3>Sinkronisasi otomatis petugas loket.</h3>
+                </div>
+                <p>Pembuatan akun loket langsung terhubung ke tabel petugas_loket di TiDB Cloud.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- BENTO 4 STATISTIK REKAPITULASI (DFD 1.5) -->
+{% set total_trx = (rekap.total_transaksi or 0)|int %}
+{% set total_pendapatan = (rekap.total_pendapatan or 0)|float %}
+{% set total_denda = (rekap.total_denda or 0)|float %}
+<section class="bento-stats-4">
+    <div class="bento-box bg-soft">
+        <span class="box-label">Total Transaksi</span>
+        <div class="box-number">{{ total_trx }}</div>
+        <span class="box-foot">Penetapan tercatat di DB</span>
+    </div>
+    <div class="bento-box bg-blue-card">
+        <span class="box-label">Total Pendapatan Lunas</span>
+        <div class="box-number" style="font-size: 21px;">Rp {{ "{:,.0f}".format(total_pendapatan) }}</div>
+        <span class="box-foot">Realisasi penerimaan sah</span>
+    </div>
+    <div class="bento-box bg-lime-card">
+        <span class="box-label" style="color: var(--green-ink);">Total Penerimaan Denda</span>
+        <div class="box-number" style="font-size: 21px;">Rp {{ "{:,.0f}".format(total_denda) }}</div>
+        <span class="box-foot" style="color: var(--green-ink);">Denda 2%/bln berstatus Lunas</span>
+    </div>
+    <div class="bento-box bg-soft">
+        <span class="box-label">Wajib Pajak Terdaftar</span>
+        <div class="box-number">{{ data|length }}</div>
+        <span class="box-foot">Master data pemilik kendaraan</span>
+    </div>
+</section>
+
+<!-- MANAJEMEN AKUN PETUGAS LOKET & ADMIN -->
+<section id="form-akun" class="card">
+    <div class="section-header-split">
+        <div>
+            <span class="eyebrow">&bull; MANAJEMEN AKSES INTERNAL</span>
+            <h2>Tambah Akun Petugas Loket &amp; Admin</h2>
+        </div>
+    </div>
+
+    <form action="{{ url_for('admin_tambah_akun') }}" method="POST">
+        <div class="form-grid">
+            <div class="form-group">
+                <label for="inputUsername">Username Login *</label>
+                <input type="text" id="inputUsername" name="USERNAME" required placeholder="Contoh: loket02">
+            </div>
+
+            <div class="form-group">
+                <label for="inputPassword">Kata Sandi *</label>
+                <input type="password" id="inputPassword" name="PASSWORD" required placeholder="Minimal 6 karakter">
+            </div>
+
+            <div class="form-group">
+                <label for="inputNama">Nama Lengkap *</label>
+                <input type="text" id="inputNama" name="NAMA_LENGKAP" required placeholder="Nama lengkap petugas">
+            </div>
+
+            <div class="form-group">
+                <label for="roleSelect">Peran Sistem *</label>
+                <select id="roleSelect" name="ROLE" onchange="toggleLoketFields()">
+                    <option value="loket">Petugas Loket (loket)</option>
+                    <option value="admin">Administrator (admin)</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- KOLOM TAMBAHAN KHUSUS PETUGAS LOKET -->
+        <div id="loketExtraFields" class="form-grid" style="margin-top: 18px; padding: 18px; background: var(--bg-soft); border-radius: 18px; border: 1px solid var(--border-light);">
+            <div class="form-group">
+                <label for="inputLoketTugas">Loket Tugas (Opsional)</label>
+                <input type="text" id="inputLoketTugas" name="LOKET_TUGAS" placeholder="Contoh: Loket 1 - Penetapan" style="background: var(--bg-surface);">
+            </div>
+            <div class="form-group">
+                <label for="inputNoLoket">Nomor Loket (Opsional)</label>
+                <input type="text" id="inputNoLoket" name="NO_LOKET" placeholder="1" style="background: var(--bg-surface);">
+            </div>
+            <div class="form-group full-width">
+                <label for="selectShift">Shift Tugas (Opsional)</label>
+                <select id="selectShift" name="SHIFT" style="background: var(--bg-surface);">
+                    <option value="Pagi">Pagi (08.00 - 14.00)</option>
+                    <option value="Siang">Siang (14.00 - 20.00)</option>
+                </select>
+            </div>
+        </div>
+
+        <div style="display: flex; justify-content: flex-end; margin-top: 20px;">
+            <button type="submit" class="btn btn-lime">
+                <span>Simpan &amp; Sinkronkan Akun</span>
+                <span class="arrow-circle"><svg class="icon-tabler" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l14 0"/><path d="M13 18l6 -6"/><path d="M13 6l6 6"/></svg></span>
+            </button>
+        </div>
+    </form>
+</section>
+
+<!-- MANAJEMEN PETUGAS LOKET: PILIH NAMA, LALU UBAH TUGAS -->
+<section id="manajemen-petugas-loket" class="card">
+    <div class="section-header-split">
+        <div>
+            <span class="eyebrow">&bull; MANAJEMEN PETUGAS LOKET</span>
+            <h2>Petugas Loket ({{ petugas_list|selectattr('ROLE', 'equalto', 'loket')|list|length }})</h2>
+        </div>
+    </div>
+
+    <form method="GET" action="{{ url_for('portal_admin') }}" class="form-group" style="max-width: 480px;">
+        <input type="hidden" name="page" value="{{ page }}">
+        <input type="hidden" name="q" value="{{ search }}">
+        <input type="hidden" name="sort" value="{{ sort }}">
+        {% if petugas_admin_obj %}<input type="hidden" name="petugas_admin_id" value="{{ petugas_admin_obj.ID_USER }}">{% endif %}
+        <label for="pilihPetugasLoket">Nama Petugas Loket</label>
+        <select id="pilihPetugasLoket" name="petugas_loket_id" onchange="this.form.submit()">
+            <option value="">— Pilih nama petugas —</option>
+            {% for p in petugas_list if p.ROLE == 'loket' %}
+            <option value="{{ p.ID_USER }}" {% if petugas_loket_obj and petugas_loket_obj.ID_USER == p.ID_USER %}selected{% endif %}>{{ p.NAMA_LENGKAP }} (@{{ p.USERNAME }})</option>
+            {% endfor %}
+        </select>
+    </form>
+
+    {% if petugas_loket_obj %}
+    {% set p = petugas_loket_obj %}
+    <div style="border: 1px solid var(--border-light); border-radius: 18px; padding: 16px 18px; margin-bottom: 12px; background: var(--bg-soft); margin-top: 14px;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap;">
+            <div>
+                <strong>{{ p.NAMA_LENGKAP }}</strong><br>
+                <span class="tag-code" style="display: inline-block; margin-top: 4px;">@{{ p.USERNAME }}</span>
+            </div>
+            {% if p.ROLE == 'admin' %}
+                <span class="pill pill-green">{{ p.ROLE|upper }}</span>
+            {% else %}
+                <span class="pill pill-amber">{{ p.ROLE|upper }}</span>
+            {% endif %}
+        </div>
+
+        <form action="{{ url_for('admin_ubah_petugas', id_user=p.ID_USER) }}" method="POST" style="margin-top: 14px;">
+            <input type="hidden" name="GRUP" value="loket">
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="rolePetugas-{{ p.ID_USER }}">Role *</label>
+                    <select id="rolePetugas-{{ p.ID_USER }}" name="ROLE" class="role-petugas-select" onchange="togglePetugasFields(this)">
+                        <option value="loket" {% if p.ROLE == 'loket' %}selected{% endif %}>Petugas Loket (loket)</option>
+                        <option value="admin" {% if p.ROLE == 'admin' %}selected{% endif %}>Administrator (admin)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="noLoket-{{ p.ID_USER }}">Nomor Loket</label>
+                    <input type="text" id="noLoket-{{ p.ID_USER }}" name="NO_LOKET" value="{{ p.NO_LOKET or '' }}" maxlength="20" placeholder="Contoh: 1" data-loket-only>
+                </div>
+                <div class="form-group full-width">
+                    <label for="shiftPetugas-{{ p.ID_USER }}">Jadwal Shift</label>
+                    <select id="shiftPetugas-{{ p.ID_USER }}" name="SHIFT" data-loket-only>
+                        <option value="" {% if not p.SHIFT %}selected{% endif %}>(Belum diatur)</option>
+                        <option value="Pagi" {% if p.SHIFT == 'Pagi' %}selected{% endif %}>Pagi (08.00 - 14.00)</option>
+                        <option value="Siang" {% if p.SHIFT == 'Siang' %}selected{% endif %}>Siang (14.00 - 20.00)</option>
+                    </select>
+                </div>
+            </div>
+            <div style="display: flex; justify-content: flex-end; margin-top: 14px;">
+                <button type="submit" class="btn btn-dark btn-sm">Simpan Perubahan</button>
+            </div>
+        </form>
+
+        <form action="{{ url_for('admin_hapus_petugas', id_user=p.ID_USER) }}" method="POST" onsubmit="return confirm('Hapus akun {{ p.USERNAME }} (LOKET)? Akun ini tidak dapat digunakan lagi untuk login.');">
+            <input type="hidden" name="GRUP" value="loket">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 14px; border-top: 1px solid var(--border-light); padding-top: 14px;">
+                <span style="font-size: 12px; color: var(--text-muted);">Hapus akun ini dari sistem.</span>
+                <button type="submit" class="btn btn-red btn-sm">Hapus Akun</button>
+            </div>
+        </form>
+    </div>
+    {% endif %}
+</section>
+
+<!-- MANAJEMEN ADMINISTRATOR: PILIH NAMA, LALU UBAH TUGAS (TANPA NOMOR LOKET) -->
+<section id="manajemen-petugas-admin" class="card">
+    <div class="section-header-split">
+        <div>
+            <span class="eyebrow">&bull; MANAJEMEN ADMINISTRATOR</span>
+            <h2>Administrator ({{ petugas_list|selectattr('ROLE', 'equalto', 'admin')|list|length }})</h2>
+        </div>
+    </div>
+
+    <form method="GET" action="{{ url_for('portal_admin') }}" class="form-group" style="max-width: 480px;">
+        <input type="hidden" name="page" value="{{ page }}">
+        <input type="hidden" name="q" value="{{ search }}">
+        <input type="hidden" name="sort" value="{{ sort }}">
+        {% if petugas_loket_obj %}<input type="hidden" name="petugas_loket_id" value="{{ petugas_loket_obj.ID_USER }}">{% endif %}
+        <label for="pilihAdmin">Nama Administrator</label>
+        <select id="pilihAdmin" name="petugas_admin_id" onchange="this.form.submit()">
+            <option value="">— Pilih nama administrator —</option>
+            {% for p in petugas_list if p.ROLE == 'admin' %}
+            <option value="{{ p.ID_USER }}" {% if petugas_admin_obj and petugas_admin_obj.ID_USER == p.ID_USER %}selected{% endif %}>{{ p.NAMA_LENGKAP }} (@{{ p.USERNAME }})</option>
+            {% endfor %}
+        </select>
+    </form>
+
+    {% if petugas_admin_obj %}
+    {% set p = petugas_admin_obj %}
+    <div style="border: 1px solid var(--border-light); border-radius: 18px; padding: 16px 18px; margin-bottom: 12px; background: var(--bg-soft); margin-top: 14px;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap;">
+            <div>
+                <strong>{{ p.NAMA_LENGKAP }}</strong><br>
+                <span class="tag-code" style="display: inline-block; margin-top: 4px;">@{{ p.USERNAME }}</span>
+            </div>
+            <span class="pill pill-green">{{ p.ROLE|upper }}</span>
+        </div>
+
+        <form action="{{ url_for('admin_ubah_petugas', id_user=p.ID_USER) }}" method="POST" style="margin-top: 14px;">
+            <input type="hidden" name="GRUP" value="admin">
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="roleAdmin-{{ p.ID_USER }}">Role *</label>
+                    <select id="roleAdmin-{{ p.ID_USER }}" name="ROLE" class="role-petugas-select" onchange="togglePetugasFields(this)">
+                        <option value="loket">Petugas Loket (loket)</option>
+                        <option value="admin" selected>Administrator (admin)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="shiftAdmin-{{ p.ID_USER }}">Jadwal Shift</label>
+                    <select id="shiftPetugas-{{ p.ID_USER }}" name="SHIFT" data-loket-only>
+                        <option value="" {% if not p.SHIFT %}selected{% endif %}>(Belum diatur)</option>
+                        <option value="Pagi" {% if p.SHIFT == 'Pagi' %}selected{% endif %}>Pagi (08.00 - 14.00)</option>
+                        <option value="Siang" {% if p.SHIFT == 'Siang' %}selected{% endif %}>Siang (14.00 - 20.00)</option>
+                    </select>
+                </div>
+            </div>
+            <div style="display: flex; justify-content: flex-end; margin-top: 14px;">
+                <button type="submit" class="btn btn-dark btn-sm">Simpan Perubahan</button>
+            </div>
+        </form>
+
+        <form action="{{ url_for('admin_hapus_petugas', id_user=p.ID_USER) }}" method="POST" onsubmit="return confirm('Hapus akun {{ p.USERNAME }} (ADMIN)? Akun ini tidak dapat digunakan lagi untuk login.');">
+            <input type="hidden" name="GRUP" value="admin">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 14px; border-top: 1px solid var(--border-light); padding-top: 14px;">
+                <span style="font-size: 12px; color: var(--text-muted);">Hapus akun ini dari sistem.</span>
+                <button type="submit" class="btn btn-red btn-sm">Hapus Akun</button>
+            </div>
+        </form>
+    </div>
+    {% endif %}
+</section>
+
+<!-- MONITORING BUKTI TRANSFER DARI PETUGAS LOKET -->
+<section id="bukti-transfer" class="card">
+    <div class="section-header-split">
+        <div>
+            <span class="eyebrow">&bull; MONITORING BUKTI TRANSFER</span>
+            <h2>Bukti Transfer Petugas Loket ({{ total_bukti }})</h2>
+        </div>
+        <p class="section-sub">Pantau bukti transfer/foto bukti bayar yang dikirim petugas loket saat mengesahkan pelunasan. Klik bukti untuk memperbesar.</p>
+    </div>
+
+    <form method="GET" id="filterBuktiForm" class="search-bar" style="margin-bottom: 18px;">
+        <input type="hidden" name="page" value="{{ page }}">
+        <input type="hidden" name="q" value="{{ search }}">
+        <input type="hidden" name="sort" value="{{ sort }}">
+        <input type="hidden" name="page_b" id="pageBuktiInput" value="1">
+        {% if petugas_loket_obj %}<input type="hidden" name="petugas_loket_id" value="{{ petugas_loket_obj.ID_USER }}">{% endif %}
+        {% if petugas_admin_obj %}<input type="hidden" name="petugas_admin_id" value="{{ petugas_admin_obj.ID_USER }}">{% endif %}
+        <input type="text" name="q_b" id="searchBukti" value="{{ search_bukti }}" placeholder="Cari No. Transaksi, Kode Bayar, Nama, atau No. Polisi..." autocomplete="off">
+        <button type="submit" class="btn btn-dark btn-sm">Cari</button>
+    </form>
+
+    <div class="table-wrapper">
+        <table id="tabelBuktiTransfer" class="tabel-bukti-transfer">
+            <thead>
+                <tr>
+                    <th>Bukti</th>
+                    <th>Transaksi</th>
+                    <th>Kendaraan &amp; Pemilik</th>
+                    <th>Petugas Loket</th>
+                    <th>Tanggal Transaksi</th>
+                    <th>Status</th>
+                    <th>Aksi</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for b in bukti_list %}
+                {% set is_pdf = b.BUKTI_FOTO.lower().endswith('.pdf') %}
+                {% set bukti_url = url_for('static', filename='uploads/bukti/' ~ b.BUKTI_FOTO) %}
+                {% set bukti_info = b.NO_TRANSAKSI ~ ' — ' ~ b.NO_POLISI ~ ' (' ~ b.NAMA_LENGKAP ~ ')' %}
+                <tr class="baris-bukti">
+                    <td>
+                        {% if is_pdf %}
+                            <span class="tag-code">PDF</span>
+                        {% else %}
+                            <button type="button" class="bukti-thumb-btn" style="border: none; background: none; padding: 0; cursor: zoom-in;" data-url="{{ bukti_url }}" data-info="{{ bukti_info }}" data-tooltip="Perbesar bukti" onclick="bukaZoomBuktiAdmin(this)">
+                                <img src="{{ bukti_url }}" alt="Bukti transfer {{ b.NO_TRANSAKSI }}" style="width: 76px; height: 56px; object-fit: cover; border-radius: 10px; border: 1px solid var(--border-light); display: block;">
+                            </button>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <strong>{{ b.NO_TRANSAKSI }}</strong><br>
+                        <span class="tag-code" style="display: inline-block; margin-top: 4px;">{{ b.KODE_BAYAR or '-' }}</span>
+                    </td>
+                    <td>
+                        <strong>{{ b.NO_POLISI }}</strong><br>
+                        <span style="font-size: 12px; color: var(--text-muted);">{{ b.NAMA_LENGKAP }}</span>
+                    </td>
+                    <td>{{ b.NAMA_PETUGAS }}</td>
+                    <td style="font-size: 12.5px;">{{ b.TGL_TRANSAKSI.strftime('%d-%m-%Y %H:%M') if b.TGL_TRANSAKSI else '-' }}</td>
+                    <td>
+                        {% if b.STATUS_BAYAR == 'Lunas' %}
+                            <span class="pill pill-green">{{ b.STATUS_BAYAR }}</span>
+                        {% else %}
+                            <span class="pill pill-amber">{{ b.STATUS_BAYAR or '—' }}</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if is_pdf %}
+                            <a href="{{ bukti_url }}" target="_blank" class="btn btn-dark btn-sm">Lihat Bukti</a>
+                        {% else %}
+                            <button type="button" class="btn btn-dark btn-sm" data-url="{{ bukti_url }}" data-info="{{ bukti_info }}" onclick="bukaZoomBuktiAdmin(this)">Lihat Bukti</button>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr class="empty-row">
+                    <td colspan="7" style="text-align: center; color: var(--text-muted);">
+                        {% if search_bukti %}
+                            Tidak ada bukti transfer yang cocok dengan pencarian "<strong>{{ search_bukti }}</strong>".
+                        {% else %}
+                            Belum ada bukti transfer yang dikirim petugas loket.
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if total_bukti > 0 %}
+    <div class="pagination-wrapper">
+        <div class="pagination-box">
+            <span class="page-item page-label">Pages</span>
+
+            {% if page_bukti > 1 %}
+                <a href="{{ url_for(request.endpoint, page=page, q=search, sort=sort, petugas_loket_id=petugas_loket_obj.ID_USER if petugas_loket_obj else '', petugas_admin_id=petugas_admin_obj.ID_USER if petugas_admin_obj else '', q_b=search_bukti, page_b=page_bukti-1) }}#bukti-transfer" class="page-item page-link">&laquo; Sebelumnya</a>
+            {% endif %}
+
+            {% for p in range(1, total_pages_bukti + 1) %}
+                {% if p == 1 or p == total_pages_bukti or (p >= page_bukti - 1 and p <= page_bukti + 1) or (page_bukti <= 2 and p <= 3) %}
+                    {% if p == page_bukti %}
+                        <span class="page-item page-active">{{ p }}</span>
+                    {% else %}
+                        <a href="{{ url_for(request.endpoint, page=page, q=search, sort=sort, petugas_loket_id=petugas_loket_obj.ID_USER if petugas_loket_obj else '', petugas_admin_id=petugas_admin_obj.ID_USER if petugas_admin_obj else '', q_b=search_bukti, page_b=p) }}#bukti-transfer" class="page-item page-link">{{ p }}</a>
+                    {% endif %}
+                {% elif (p == page_bukti - 2 and page_bukti > 3) or (p == page_bukti + 2 and page_bukti < total_pages_bukti - 1) %}
+                    <span class="page-item page-dots">...</span>
+                {% endif %}
+            {% endfor %}
+
+            {% if page_bukti < total_pages_bukti %}
+                <a href="{{ url_for(request.endpoint, page=page, q=search, sort=sort, petugas_loket_id=petugas_loket_obj.ID_USER if petugas_loket_obj else '', petugas_admin_id=petugas_admin_obj.ID_USER if petugas_admin_obj else '', q_b=search_bukti, page_b=page_bukti+1) }}#bukti-transfer" class="page-item page-link">Berikutnya &raquo;</a>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+</section>
+
+<!-- Zoom bukti transfer (monitoring admin) -->
+<div id="modalBuktiAdmin" class="modal-backdrop" onclick="if(event.target === this) tutupZoomBuktiAdmin()">
+    <div class="modal-box" style="max-width: 860px; max-height: 90vh; display: flex; flex-direction: column; overflow: hidden;">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; border-bottom: 1px solid var(--border-light); padding-bottom: 12px;">
+            <span class="eyebrow" style="margin-bottom: 0;">&bull; BUKTI TRANSFER PETUGAS LOKET</span>
+            <button type="button" onclick="tutupZoomBuktiAdmin()" class="btn btn-red btn-sm">Tutup</button>
+        </div>
+        <div style="overflow-y: auto; text-align: center;">
+            <img id="imgZoomBuktiAdmin" src="" alt="Foto bukti transfer" style="max-width: 100%; max-height: 68vh; object-fit: contain; border-radius: 14px;">
+        </div>
+        <div id="captionBuktiAdmin" style="text-align: center; margin-top: 10px; font-weight: 700; color: var(--text-main);"></div>
+        <div style="text-align: center; margin-top: 12px;">
+            <a id="linkBuktiAsliAdmin" href="#" target="_blank" class="btn btn-dark btn-sm">Buka Ukuran Penuh</a>
+        </div>
+    </div>
+</div>
+
+<!-- MASTER DATA WAJIB PAJAK -->
+<section id="master-wajib-pajak" class="card">
+    <div class="section-header-split">
+        <div>
+            <span class="eyebrow">&bull; MASTER DATA</span>
+            <h2>Daftar Wajib Pajak Terdaftar ({{ total_data }})</h2>
+        </div>
+    </div>
+
+    <!-- Bar Pencarian & Dropdown Sort By -->
+    <form method="GET" id="filterForm" class="search-sort-bar">
+        <input type="hidden" name="page" id="pageInput" value="1">
+        <div class="search-box">
+            <input type="text" name="q" id="searchWajibPajak" value="{{ search }}" placeholder="Cari berdasarkan NIK, Nama Lengkap, atau Alamat..." autocomplete="off">
+        </div>
+        <div class="sort-box">
+            <select name="sort" id="sortSelect" onchange="this.form.submit()">
+                <option value="" {% if not sort %}selected{% endif %}>Urutkan: Default</option>
+                <option value="1-asc" {% if sort == '1-asc' %}selected{% endif %}>Nama Lengkap (A &rarr; Z)</option>
+                <option value="1-desc" {% if sort == '1-desc' %}selected{% endif %}>Nama Lengkap (Z &rarr; A)</option>
+                <option value="0-asc" {% if sort == '0-asc' %}selected{% endif %}>NIK (Terkecil &rarr; Terbesar)</option>
+                <option value="0-desc" {% if sort == '0-desc' %}selected{% endif %}>NIK (Terbesar &rarr; Terkecil)</option>
+                <option value="2-asc" {% if sort == '2-asc' %}selected{% endif %}>Alamat (A &rarr; Z)</option>
+                <option value="2-desc" {% if sort == '2-desc' %}selected{% endif %}>Alamat (Z &rarr; A)</option>
+            </select>
+        </div>
+    </form>
+
+    <div class="table-wrapper">
+        <table id="tabelWajibPajak" class="tabel-wajib-pajak">
+            <thead>
+                <tr>
+                    <th>NIK</th>
+                    <th>Nama Lengkap</th>
+                    <th>Alamat</th>
+                    <th>Kontak (HP &amp; Email)</th>
+                    <th>Aksi</th>
+                </tr>
+            </thead>
+            <tbody id="tbodyWajibPajak">
+                {% for wp in data %}
+                <tr class="baris-wp">
+                    <td><span class="tag-code">{{ wp.NIK }}</span></td>
+                    <td><strong>{{ wp.NAMA_LENGKAP }}</strong></td>
+                    <td>{{ wp.ALAMAT }}</td>
+                    <td style="font-size: 12.5px;">
+                        <strong>{{ wp.NO_HP }}</strong><br>
+                        <span style="color: var(--text-muted);">{{ wp.EMAIL }}</span>
+                    </td>
+                    <td>
+                        <a href="{{ url_for('portal_user', nik=wp.NIK) }}" class="btn btn-lime btn-sm">
+                            Lihat Tagihan <svg class="icon-tabler" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l14 0"/><path d="M13 18l6 -6"/><path d="M13 6l6 6"/></svg>
+                        </a>
+                    </td>
+                </tr>
+                {% else %}
+                <tr class="empty-row">
+                    <td colspan="5" style="text-align: center; color: var(--text-muted);">
+                        {% if search %}
+                            Tidak ada data Wajib Pajak yang cocok dengan pencarian "<strong>{{ search }}</strong>".
+                        {% else %}
+                            Belum ada data Wajib Pajak di database.
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Kontrol Offset-Based Pagination -->
+    <!-- Kontrol Offset-Based Pagination -->
+    {% if total_data > 0 %}
+    <div class="pagination-wrapper">
+        <div class="pagination-box">
+            <span class="page-item page-label">Pages</span>
+
+            {% if page > 1 %}
+                <a href="{{ url_for(request.endpoint, page=page-1, q=search, sort=sort) }}#master-wajib-pajak" class="page-item page-link"><svg class="icon-tabler" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6l6 6"/></svg> Sebelumnya</a>
+            {% endif %}
+
+            {% for p in range(1, total_pages + 1) %}
+                {% if p == 1 or p == total_pages or (p >= page - 1 and p <= page + 1) or (page <= 2 and p <= 3) %}
+                    {% if p == page %}
+                        <span class="page-item page-active">{{ p }}</span>
+                    {% else %}
+                        <a href="{{ url_for(request.endpoint, page=p, q=search, sort=sort) }}#master-wajib-pajak" class="page-item page-link">{{ p }}</a>
+                    {% endif %}
+                {% elif (p == page - 2 and page > 3) or (p == page + 2 and page < total_pages - 1) %}
+                    <span class="page-item page-dots">...</span>
+                {% endif %}
+            {% endfor %}
+
+            {% if page < total_pages %}
+                <a href="{{ url_for(request.endpoint, page=page+1, q=search, sort=sort) }}#master-wajib-pajak" class="page-item page-link">Berikutnya <svg class="icon-tabler" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6l-6 6"/></svg></a>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+</section>
+
+<!-- PEMILIK DENGAN LEBIH DARI SATU KENDARAAN (GROUP BY + HAVING COUNT(*) > 1) -->
+<section id="pemilik-jamak" class="card">
+    <div class="section-header-split">
+        <div>
+            <span class="eyebrow">&bull; PEMILIK KENDARAAN JAMAK</span>
+            <h2>Wajib Pajak dengan Lebih dari Satu Kendaraan ({{ pemilik_jamak_list|length }})</h2>
+        </div>
+        <p class="section-sub">Rekap pemilik yang memiliki lebih dari satu kendaraan, dikelompokkan per NIK (<code class="tag-code">GROUP BY</code> + <code class="tag-code">HAVING COUNT(*) &gt; 1</code>).</p>
+    </div>
+
+    <div class="table-wrapper">
+        <table id="tabelPemilikJamak" class="tabel-pemilik-jamak">
+            <thead>
+                <tr>
+                    <th>NIK</th>
+                    <th>Nama Lengkap</th>
+                    <th>Jumlah Kendaraan</th>
+                    <th>Daftar No. Polisi</th>
+                    <th>Aksi</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for pj in pemilik_jamak_list %}
+                <tr class="baris-jamak">
+                    <td><span class="tag-code">{{ pj.NIK }}</span></td>
+                    <td><strong>{{ pj.NAMA_LENGKAP }}</strong></td>
+                    <td><span class="pill pill-amber">{{ pj.jumlah_kendaraan }} Unit</span></td>
+                    <td style="font-size: 12.5px;">{{ pj.daftar_nopol }}</td>
+                    <td>
+                        <a href="{{ url_for('portal_user', nik=pj.NIK) }}" class="btn btn-lime btn-sm">
+                            Lihat Tagihan <svg class="icon-tabler" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l14 0"/><path d="M13 18l6 -6"/><path d="M13 6l6 6"/></svg>
+                        </a>
+                    </td>
+                </tr>
+                {% else %}
+                <tr class="empty-row">
+                    <td colspan="5" style="text-align: center; color: var(--text-muted);">
+                        Tidak ada pemilik yang memiliki lebih dari satu kendaraan.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<script>
+    // 1. Fungsi Form Role Loket
+    function toggleLoketFields() {
+        const roleSelect = document.getElementById('roleSelect');
+        const box = document.getElementById('loketExtraFields');
+        if (roleSelect && box) {
+            box.style.display = (roleSelect.value === 'loket') ? 'grid' : 'none';
+        }
+    }
+
+    // 2. Debounce Search Server-Side
+    const filterForm = document.getElementById("filterForm");
+    const searchInput = document.getElementById("searchWajibPajak");
+
+    let typingTimer;
+    if (searchInput && filterForm) {
+        searchInput.addEventListener("input", () => {
+            clearTimeout(typingTimer);
+            typingTimer = setTimeout(() => {
+                document.getElementById("pageInput").value = 1;
+                filterForm.submit();
+            }, 450);
+        });
+
+        // Kembalikan fokus & posisi kursor ke input pencarian setelah reload
+        if (searchInput.value) {
+            searchInput.focus();
+            const len = searchInput.value.length;
+            searchInput.setSelectionRange(len, len);
+        }
+    }
+
+    // 3. Form manajemen petugas: nomor loket & shift hanya untuk role loket
+    function togglePetugasFields(roleSelect) {
+        const form = roleSelect.closest('form');
+        if (!form) return;
+        const isLoket = roleSelect.value === 'loket';
+        form.querySelectorAll('[data-loket-only]').forEach((el) => {
+            el.disabled = !isLoket;
+        });
+    }
+    document.querySelectorAll('.role-petugas-select').forEach(togglePetugasFields);
+
+    // 4. Zoom bukti transfer monitoring
+    function bukaZoomBuktiAdmin(el) {
+        const url = el.dataset.url;
+        document.getElementById('imgZoomBuktiAdmin').src = url;
+        document.getElementById('captionBuktiAdmin').textContent = el.dataset.info || '';
+        document.getElementById('linkBuktiAsliAdmin').href = url;
+        document.getElementById('modalBuktiAdmin').classList.add('aktif');
+    }
+    function tutupZoomBuktiAdmin() {
+        document.getElementById('modalBuktiAdmin').classList.remove('aktif');
+    }
+
+    // 5. Debounce pencarian bukti transfer
+    const filterBuktiForm = document.getElementById("filterBuktiForm");
+    const searchBuktiInput = document.getElementById("searchBukti");
+    let typingBuktiTimer;
+    if (searchBuktiInput && filterBuktiForm) {
+        searchBuktiInput.addEventListener("input", () => {
+            clearTimeout(typingBuktiTimer);
+            typingBuktiTimer = setTimeout(() => {
+                document.getElementById("pageBuktiInput").value = 1;
+                filterBuktiForm.submit();
+            }, 450);
+        });
+        if (searchBuktiInput.value) {
+            searchBuktiInput.focus();
+            const lenB = searchBuktiInput.value.length;
+            searchBuktiInput.setSelectionRange(lenB, lenB);
+        }
+    }
+</script>
+{% endblock %}

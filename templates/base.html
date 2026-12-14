@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block title %}Beranda{% endblock %} &middot; SAMSAT DIGITAL</title>
+<link rel="icon" type="image/png" href="{{ url_for('static', filename='images/logo.png', v='2') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Baloo+2:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <a class="skip-link" href="#konten-utama">Langsung ke konten</a>
+    <div class="page-wrapper">
+        <header>
+        {% if session.get('user_role') and request.path != '/user' and request.path != '/login' %}
+            <!-- Navbar Internal (Admin & Loket) -->
+            <nav class="navbar" aria-label="Navigasi internal">
+                <a href="{{ url_for('portal_user') }}" class="nav-brand">
+    <span class="brand-icon" style="background: transparent; box-shadow: none; padding: 0;">
+        <img src="{{ url_for('static', filename='images/logo.png') }}" alt="Logo SAMSAT" style="width: 36px; height: 36px; object-fit: contain; display: block;">
+    </span>
+    <span>SAMSAT<strong>DIGITAL</strong></span>
+</a>
+
+
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <span class="tag-code" style="font-size: 12px;">
+                        {{ session.get('user_role')|upper }}
+                    </span>
+                    <a href="{{ url_for('logout') }}" class="btn btn-dark btn-sm">Keluar</a>
+                </div>
+            </nav>
+        {% else %}
+            <!-- Navbar Portal User -->
+            <nav class="navbar" aria-label="Navigasi utama">
+                <a href="{{ url_for('portal_user') }}" class="nav-brand">
+    <span class="brand-icon" style="background: transparent; box-shadow: none; padding: 0;">
+        <img src="{{ url_for('static', filename='images/logo.png') }}" alt="Logo SAMSAT" style="width: 36px; height: 36px; object-fit: contain; display: block;">
+    </span>
+    <span>SAMSAT<strong>DIGITAL</strong></span>
+</a>
+
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <button type="button" onclick="bukaModalLogin()" class="btn btn-sm btn-ghost">
+                        Masuk sebagai Petugas
+                    </button>
+                </div>
+            </nav>
+        {% endif %}
+        </header>
+
+        <main id="konten-utama" class="container">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category }}" role="status">{{ message }}</div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+
+            {% block content %}{% endblock %}
+        </main>
+
+        <footer class="site-footer">
+            <span><strong>SAMSATDIGITAL</strong> &middot; Sistem informasi pelayanan pajak kendaraan bermotor.</span>
+            <span>Butuh bantuan? Hubungi petugas loket SAMSAT terdekat.</span>
+        </footer>
+    </div>
+
+    <!-- POP-UP MODAL LOGIN INTERNAL (ADMIN & PETUGAS LOKET) -->
+    <div id="modal-login" class="modal-backdrop {{ 'aktif' if request.path == '/login' else '' }}" onclick="if(event.target === this) tutupModalLogin()">
+        <div class="modal-box" style="max-width: 480px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                <span class="eyebrow" style="margin-bottom: 0;">&bull; LOGIN PETUGAS</span>
+                <button type="button" onclick="tutupModalLogin()" class="btn btn-ghost btn-sm" data-tooltip="Tutup formulir login"><svg class="icon-tabler" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg> Tutup</button>
+            </div>
+
+            <h3 style="font-size: 22px; margin-bottom: 4px;">Masuk ke Portal Internal</h3>
+            <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 18px;">
+                Akses terbatas hanya untuk petugas berwenang. Gunakan ID dan kata sandi resmi Anda.
+            </p>
+
+            <form action="{{ url_for('login') }}" method="POST">
+                <input type="hidden" name="next" value="{{ next_url or '' }}">
+
+                <div style="display: flex; flex-direction: column; gap: 14px;">
+                    <div class="form-group">
+                        <label>Login Sebagai *</label>
+                        <div class="login-role-grid">
+                            <label class="login-role-option">
+                                <input type="radio" name="role" value="loket" {{ 'checked' if default_role != 'admin' else '' }} required>
+                                <span class="login-role-box">
+                                    <span class="login-role-head">
+                                        <strong>Petugas Loket</strong>
+                                    </span>
+                                    <small>Validasi &amp; penetapan PKB</small>
+                                </span>
+                            </label>
+                            <label class="login-role-option">
+                                <input type="radio" name="role" value="admin" {{ 'checked' if default_role == 'admin' else '' }} required>
+                                <span class="login-role-box">
+                                    <span class="login-role-head">
+                                        <strong>Administrator</strong>
+                                    </span>
+                                    <small>Rekap kas &amp; kelola akun</small>
+                                </span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="modalUsername">Username / ID Petugas *</label>
+                        <input type="text" id="modalUsername" name="username" required placeholder="..................">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="modalPassword">Kata Sandi / PIN Akses *</label>
+                        <input type="password" id="modalPassword" name="password" required placeholder="..................">
+                    </div>
+                </div>
+
+
+                <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px;">
+                    <button type="button" onclick="tutupModalLogin()" class="btn btn-ghost">Batal</button>
+                    <button type="submit" class="btn btn-lime">
+                        <span>Masuk Sekarang</span>
+<span class="arrow-circle">
+    <svg class="arrow-right-dynamic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M5 12l14 0"/>
+        <path d="M13 18l6 -6"/>
+        <path d="M13 6l6 6"/>
+    </svg>
+</span>
+
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <style>
+    .login-role-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 10px;
+        margin-top: 4px;
+    }
+    .login-role-option {
+        cursor: pointer;
+        display: block;
+        margin-bottom: 0;
+    }
+    .login-role-option input[type="radio"] {
+        display: none;
+    }
+    .login-role-box {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 4px;
+        padding: 14px 16px;
+        border: 1.5px solid var(--border-light);
+        border-radius: var(--radius-lg);
+        background: var(--bg-soft);
+        transition: all 0.2s ease;
+        height: 100%;
+    }
+    .login-role-box:hover {
+        background: rgba(255, 178, 44, 0.10);
+        border-color: #09251C;
+        transform: translateY(-2px);
+    }
+    /* Titik indikator radio (adaptasi Galaxy): scale-in saat terpilih */
+    .login-role-box::after {
+        content: "";
+        position: absolute;
+        top: 14px;
+        right: 14px;
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        border: 2px solid var(--border-strong);
+        background: transparent;
+        opacity: 0.55;
+        transform: scale(0.6);
+        transition: transform 0.18s ease, background-color 0.18s ease, border-color 0.18s ease, opacity 0.18s ease;
+    }
+    .login-role-option input[type="radio"]:checked + .login-role-box::after {
+        background: #09251C;
+        border-color: #09251C;
+        opacity: 1;
+        transform: scale(1);
+    }
+    .login-role-option input[type="radio"]:focus-visible + .login-role-box {
+        outline: 3px solid #09251C;
+        outline-offset: 2px;
+    }
+    .login-role-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 6px;
+    }
+    .login-role-box strong {
+        font-size: 13.5px;
+        color: var(--text-main);
+    }
+    .login-role-box small {
+        font-size: 11.5px;
+        color: var(--text-muted);
+    }
+    .login-role-option input[type="radio"]:checked + .login-role-box {
+        border-color: #09251C;
+        background: #FFB22C;
+    }
+    .login-role-option input[type="radio"]:checked + .login-role-box strong {
+        color: #09251C;
+    }
+    .login-role-option input[type="radio"]:checked + .login-role-box small {
+        color: rgba(9, 37, 28, 0.72);
+    }
+    .login-role-option input[type="radio"]:checked + .login-role-box .tag-code {
+        background: rgba(245, 247, 248, 0.62);
+        color: #09251C;
+    }
+    @media (max-width: 480px) {
+        .login-role-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+    </style>
+
+    <!-- Library Lenis, GSAP, ScrollTrigger & Motion -->
+    <script src="https://unpkg.com/lenis@1.1.18/dist/lenis.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/motion@11.11.13/dist/motion.js"></script>
+
+    <script>
+    function bukaModalLogin() {
+        const modal = document.getElementById("modal-login");
+        if (modal) {
+            modal.classList.add("aktif");
+            const inputUser = document.getElementById("modalUsername");
+            if (inputUser) setTimeout(() => inputUser.focus(), 100);
+        }
+    }
+
+    function tutupModalLogin() {
+        const modal = document.getElementById("modal-login");
+        if (modal) {
+            modal.classList.remove("aktif");
+        }
+    }
+
+    document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") tutupModalLogin();
+    });
+    </script>
+    <script src="{{ url_for('static', filename='animation.js') }}"></script>
+    <script src="{{ url_for('static', filename='page-loader.js') }}"></script>
+</body>
+</html>

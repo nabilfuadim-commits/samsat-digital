@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>e-TBPKP {{ b.NO_TRANSAKSI }} &middot; Informasi Pajak Kendaraan Bermotor</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        .invoice-page-wrap {
+            max-width: 820px;
+            margin: 0 auto;
+        }
+        @media screen {
+            .invoice-page-wrap {
+                padding: 28px 16px 48px;
+            }
+        }
+        .invoice-toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 18px;
+        }
+        .invoice-toolbar-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        /* KERTAS DOKUMEN RESMI */
+        .invoice-sheet {
+            background: #ffffff;
+            color: #000000;
+            border: 1px solid #d4d4d8;
+            box-shadow: 0 18px 45px rgba(15, 23, 42, 0.07);
+            padding: 38px 44px;
+            position: relative;
+            font-family: Arial, Helvetica, sans-serif;
+            font-size: 12px;
+            line-height: 1.4;
+        }
+
+        /* BARIS META PALING ATAS */
+        .pkb-top-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 10.5px;
+            color: #27272a;
+            margin-bottom: 12px;
+        }
+
+        /* JUDUL UTAMA BERGARIS BAWAH */
+        .pkb-main-title {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .pkb-main-title h1 {
+            font-size: 15.5px;
+            font-weight: 700;
+            text-transform: uppercase;
+            text-decoration: underline;
+            margin: 0;
+            letter-spacing: 0.3px;
+            color: #000000;
+        }
+
+        /* JUDUL SEKSI DENGAN LENCANA ROMAWI HITAM (I, II, III) */
+        .pkb-section-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            font-weight: 700;
+            text-transform: uppercase;
+            margin: 18px 0 8px 0;
+            color: #000000;
+        }
+        .roman-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background: #18181b;
+            color: #ffffff;
+            font-size: 10px;
+            font-weight: 700;
+            min-width: 17px;
+            height: 17px;
+            padding: 0 4px;
+            border-radius: 2px;
+        }
+
+        /* KUNCI STRUKTUR TABEL DOKUMEN AGAR TIDAK DITIMPA style.css DI LAYAR HP MAUPUN PRINT */
+        .invoice-sheet .pkb-grid-table {
+            display: table !important;
+            width: 100% !important;
+            border-collapse: collapse !important;
+            margin-bottom: 14px !important;
+            border: 1.5px solid #000000 !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
+            background: #ffffff !important;
+        }
+        .invoice-sheet .pkb-grid-table thead {
+            display: table-header-group !important;
+        }
+        .invoice-sheet .pkb-grid-table tbody {
+            display: table-row-group !important;
+        }
+        .invoice-sheet .pkb-grid-table tr {
+            display: table-row !important;
+            border: none !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
+            background: #ffffff !important;
+            margin: 0 !important;
+            padding: 0 !important;
+        }
+        .invoice-sheet .pkb-grid-table th,
+        .invoice-sheet .pkb-grid-table td {
+            display: table-cell !important;
+            border: 1px solid #000000 !important;
+            border-radius: 0 !important;
+            padding: 6px 10px !important;
+            font-size: 11.5px !important;
+            vertical-align: middle !important;
+        }
+
+        /* TABEL I: IDENTITAS KENDARAAN & WAJIB PAJAK */
+        .invoice-sheet .id-table td.lbl {
+            width: 22% !important;
+            font-weight: 700 !important;
+            background-color: #ffffff !important;
+            color: #000000 !important;
+            text-align: left !important;
+        }
+        .invoice-sheet .id-table td.val {
+            width: 28% !important;
+            font-weight: 400 !important;
+            color: #000000 !important;
+            text-align: left !important;
+        }
+        .invoice-sheet .id-table td.val.bold-val {
+            font-weight: 700 !important;
+        }
+
+        /* TABEL II & III: RINCIAN BIAYA */
+        .invoice-sheet .cost-table thead th {
+            background-color: #ffffff !important;
+            color: #000000 !important;
+            font-weight: 700 !important;
+            text-transform: uppercase !important;
+            font-size: 11px !important;
+            padding: 7px 10px !important;
+            border-bottom: 1.5px solid #000000 !important;
+        }
+        .invoice-sheet .cost-table th.col-no,
+        .invoice-sheet .cost-table td.col-no {
+            width: 45px !important;
+            text-align: center !important;
+        }
+        .invoice-sheet .cost-table th.col-amt,
+        .invoice-sheet .cost-table td.col-amt {
+            width: 185px !important;
+            text-align: right !important;
+            font-family: 'Courier New', Courier, monospace !important;
+            font-weight: 600 !important;
+            font-size: 12px !important;
+        }
+        .invoice-sheet .cost-table tr.total-row td {
+            border-top: 1.5px solid #000000 !important;
+            font-weight: 700 !important;
+            padding: 8px 10px !important;
+            background-color: #ffffff !important;
+        }
+        .invoice-sheet .cost-table tr.total-row td.total-label {
+            text-align: right !important;
+            text-transform: uppercase !important;
+            font-size: 11.5px !important;
+        }
+        .invoice-sheet .cost-table tr.total-row td.total-val {
+            text-align: right !important;
+            font-family: 'Courier New', Courier, monospace !important;
+            font-size: 13px !important;
+            font-weight: 700 !important;
+        }
+
+        /* KOTAK CATATAN & KETENTUAN */
+        .pkb-notes-box {
+            border: 1px solid #71717a;
+            background-color: #fafafa;
+            padding: 12px 16px;
+            margin-top: 18px;
+            font-size: 10.5px;
+            line-height: 1.55;
+            color: #27272a;
+        }
+        .pkb-notes-box strong.notes-title {
+            display: block;
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            color: #000000;
+            margin-bottom: 4px;
+        }
+        .pkb-notes-box p {
+            margin: 0 0 3px 0;
+        }
+        .pkb-notes-box p.italic-note {
+            font-style: italic;
+        }
+
+        /* FOOTER BAWAH */
+        .pkb-bottom-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 14px;
+            padding-top: 8px;
+            border-top: 1px solid #a1a1aa;
+            font-size: 10.5px;
+            color: #3f3f46;
+        }
+
+        /* TAMPILAN DI LAYAR HP / TABLET: LEMBAR MENYESUAIKAN LEBAR LAYAR */
+        @media screen and (max-width: 768px) {
+            .invoice-toolbar {
+                position: sticky;
+                left: 0;
+            }
+            .invoice-sheet {
+                min-width: 0;
+                width: 100%;
+                padding: 20px 14px;
+            }
+            .pkb-top-meta {
+                flex-wrap: wrap;
+                gap: 4px 12px;
+            }
+            .pkb-section-title {
+                align-items: flex-start;
+            }
+            .invoice-sheet .pkb-grid-table {
+                table-layout: fixed;
+            }
+            .invoice-sheet .pkb-grid-table th,
+            .invoice-sheet .pkb-grid-table td {
+                padding: 6px 6px !important;
+                font-size: 11px !important;
+                white-space: normal !important;
+                overflow-wrap: anywhere;
+            }
+            .invoice-sheet .cost-table th.col-no,
+            .invoice-sheet .cost-table td.col-no {
+                width: 36px !important;
+            }
+            .invoice-sheet .cost-table th.col-amt,
+            .invoice-sheet .cost-table td.col-amt {
+                width: 112px !important;
+                font-size: 11px !important;
+            }
+        }
+
+        /* TAMPILAN SAAT DICETAK (CTRL+P / TOMBOL CETAK) */
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 10mm;
+            }
+            body {
+                background: #ffffff !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                min-width: 780px !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .invoice-page-wrap {
+                max-width: 100% !important;
+                width: 100% !important;
+                margin: 0 !important;
+                overflow: visible !important;
+            }
+            .invoice-sheet {
+                box-shadow: none !important;
+                border: none !important;
+                padding: 4mm 6mm !important;
+                width: 100% !important;
+                min-width: 0 !important;
+                box-sizing: border-box !important;
+            }
+            .roman-badge,
+            .pkb-notes-box {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+        }
+    </style>
+</head>
+<body>
+    {% set pkb = (b.POKOK_PKB or 0)|float %}
+    {% set swd = (b.TARIF_SWDKLLJ or 0)|float %}
+    {% set denda = (b.NOMINAL_DENDA_PKB or 0)|float %}
+    {% set subtotal = pkb + swd %}
+    {% set total = subtotal + denda %}
+
+    <div class="invoice-page-wrap">
+        <!-- BAR AKSI (TIDAK IKUT TERCETAK) -->
+        <div class="invoice-toolbar no-print">
+            <a href="{{ url_for('portal_user', nik=b.NIK) }}" class="btn btn-ghost btn-back-dynamic" style="background: var(--bg-surface); border: 1px solid var(--border-light);">
+                <svg class="back-arrow-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M5 12l14 0"/>
+                    <path d="M5 12l6 6"/>
+                    <path d="M5 12l6 -6"/>
+                </svg>
+                <span>Kembali ke Portal</span>
+            </a>
+
+            <div class="invoice-toolbar-actions">
+                <button type="button" onclick="window.print()" class="btn btn-dark" data-tooltip="Cetak bukti bayar">
+                    <span>Cetak</span>
+                </button>
+                <button type="button" id="btnSimpanPdf" onclick="simpanPdf()" class="btn btn-lime btn-download-dynamic" data-tooltip="Simpan sebagai PDF">
+                    <span id="btnSimpanPdfText">Simpan PDF</span>
+                    <span class="arrow-circle">
+                        <svg class="download-arrow-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"/>
+                            <path d="M7 11l5 5l5 -5"/>
+                            <path d="M12 4l0 16"/>
+                        </svg>
+                    </span>
+                </button>
+            </div>
+        </div>
+
+        <!-- LEMBAR CETAK BUKTI PELUNASAN (e-TBPKP) -->
+        <div id="lembar-bukti" class="invoice-sheet">
+            <div class="pkb-top-meta">
+                <span>{{ b.TGL_TRANSAKSI }}</span>
+                <span>e-TBPKP &ndash; Info Layanan SAMSAT DIGITAL</span>
+            </div>
+
+            <div class="pkb-main-title">
+                <h1>INFORMASI PAJAK KENDARAAN BERMOTOR (PKB)</h1>
+            </div>
+
+            <!-- I. IDENTITAS KENDARAAN & WAJIB PAJAK -->
+            <div class="pkb-section-title">
+                <span class="roman-badge">I</span>
+                <span>IDENTITAS KENDARAAN &amp; WAJIB PAJAK</span>
+            </div>
+            <table class="pkb-grid-table id-table">
+                <tbody>
+                    <tr>
+                        <td class="lbl">Nomor Polisi (NRKB)</td>
+                        <td class="val bold-val">{{ b.NO_POLISI }}</td>
+                        <td class="lbl">Merk / Type</td>
+                        <td class="val">{{ b.MERK_TIPE }}</td>
+                    </tr>
+                    <tr>
+                        <td class="lbl">Nama Wajib Pajak</td>
+                        <td class="val">{{ b.NAMA_LENGKAP }}</td>
+                        <td class="lbl">Tahun Pembuatan</td>
+                        <td class="val">{{ b.TAHUN_PEMBUATAN }}</td>
+                    </tr>
+                    <tr>
+                        <td class="lbl">NIK / Alamat</td>
+                        <td class="val">{{ b.NIK }} &bull; {{ b.ALAMAT }}</td>
+                        <td class="lbl">No. Rangka / Mesin</td>
+                        <td class="val">{{ b.NO_RANGKA }} / {{ b.NO_MESIN }}</td>
+                    </tr>
+                    <tr>
+                        <td class="lbl">Masa Berlaku Pajak</td>
+                        <td class="val bold-val">{{ b.TAHUN_PAJAK }} (JT: {{ b.TGL_JATUH_TEMPO }})</td>
+                        <td class="lbl">Tanggal Terakhir Bayar</td>
+                        <td class="val bold-val">{{ b.TGL_TRANSAKSI }}</td>
+                    </tr>
+                    <tr>
+                        <td class="lbl">No. Transaksi</td>
+                        <td class="val bold-val">{{ b.NO_TRANSAKSI }}</td>
+                        <td class="lbl">Kode Bayar / Status</td>
+                        <td class="val bold-val">{{ b.KODE_BAYAR }} ({{ b.STATUS_BAYAR }})</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <!-- II. RINCIAN BIAYA PENETAPAN ULANG (1 TAHUNAN) -->
+            <div class="pkb-section-title">
+                <span class="roman-badge">II</span>
+                <span>RINCIAN BIAYA PENETAPAN ULANG (1 TAHUNAN)</span>
+            </div>
+            <table class="pkb-grid-table cost-table">
+                <thead>
+                    <tr>
+                        <th class="col-no">NO</th>
+                        <th>KOMPONEN BIAYA / PAJAK</th>
+                        <th class="col-amt" style="text-align: right;">JUMLAH (RP)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td class="col-no">1</td>
+                        <td>PKB (Pajak Kendaraan Bermotor) Pokok</td>
+                        <td class="col-amt">Rp {{ "{:,.0f}".format(pkb).replace(',', '.') }}</td>
+                    </tr>
+                    <tr>
+                        <td class="col-no">2</td>
+                        <td>Opsen PKB</td>
+                        <td class="col-amt">Rp 0</td>
+                    </tr>
+                    <tr>
+                        <td class="col-no">3</td>
+                        <td>PKB Progresif</td>
+                        <td class="col-amt">Rp 0</td>
+                    </tr>
+                    <tr>
+                        <td class="col-no">4</td>
+                        <td>Denda Keterlambatan PKB ({{ b.BULAN_TELAT or 0 }} bulan &bull; 2%/bln)</td>
+                        <td class="col-amt">Rp {{ "{:,.0f}".format(denda).replace(',', '.') }}</td>
+                    </tr>
+                    <tr>
+                        <td class="col-no">5</td>
+                        <td>SWDKLLJ (Sumbangan Wajib Dana Kecelakaan Lalu Lintas Jalan) Pokok</td>
+                        <td class="col-amt">Rp {{ "{:,.0f}".format(swd).replace(',', '.') }}</td>
+                    </tr>
+                    <tr>
+                        <td class="col-no">6</td>
+                        <td>Denda SWDKLLJ</td>
+                        <td class="col-amt">Rp 0</td>
+                    </tr>
+                    <tr>
+                        <td class="col-no">7</td>
+                        <td>Parkir Berlangganan</td>
+                        <td class="col-amt">Rp 0</td>
+                    </tr>
+                    <tr>
+                        <td class="col-no">8</td>
+                        <td>Pengesahan STNK</td>
+                        <td class="col-amt">Rp 0</td>
+                    </tr>
+                    <tr class="total-row">
+                        <td colspan="2" class="total-label">TOTAL ESTIMASI &amp; PELUNASAN BIAYA 1 TAHUNAN :</td>
+                        <td class="total-val">Rp {{ "{:,.0f}".format(total).replace(',', '.') }}</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <!-- III. BIAYA PNBP PERPANJANGAN 5 TAHUNAN -->
+            <div class="pkb-section-title">
+                <span class="roman-badge">III</span>
+                <span>BIAYA PNBP PERPANJANGAN 5 TAHUNAN (GANTI PLAT / STNK)</span>
+            </div>
+            <table class="pkb-grid-table cost-table">
+                <thead>
+                    <tr>
+                        <th class="col-no">NO</th>
+                        <th>URAIAN PNBP (PENERIMAAN NEGARA BUKAN PAJAK)</th>
+                        <th class="col-amt" style="text-align: right;">JUMLAH (RP)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td class="col-no">1</td>
+                        <td>Penerbitan / Cetak STNK</td>
+                        <td class="col-amt">Rp 0</td>
+                    </tr>
+                    <tr>
+                        <td class="col-no">2</td>
+                        <td>Penerbitan / Cetak TNKB (Plat Nomor Kendaraan)</td>
+                        <td class="col-amt">Rp 0</td>
+                    </tr>
+                    <tr class="total-row">
+                        <td colspan="2" class="total-label">TOTAL ESTIMASI PNBP 5 TAHUNAN :</td>
+                        <td class="total-val">Rp 0</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <!-- CATATAN & KETENTUAN -->
+            <div class="pkb-notes-box">
+                <strong class="notes-title">CATATAN &amp; KETENTUAN:</strong>
+                <p class="italic-note">Nominal yang tertera pada lembar informasi ini merupakan perhitungan pajak berbasis data sistem pada saat transaksi dilakukan.</p>
+                <p class="italic-note">Nominal yang sah dan mengikat secara hukum mengacu pada penetapan resmi di Kantor Bersama SAMSAT atau Tanda Bukti Pelunasan Kewajiban Pembayaran (e-TBPKP).</p>
+                <p>Bagi nomor polisi pilihan yang telah habis masa berlakunya, wajib melaksanakan pengurusan PNBP nomor polisi pilihan kembali.</p>
+                <p class="italic-note">Lembar ini dapat dicetak / disimpan sebagai format PDF untuk referensi resmi pembayaran pajak Anda (Petugas Sah Elektronik: <strong>{{ b.NAMA_PETUGAS }}</strong>).</p>
+            </div>
+
+            <!-- FOOTER SUMBER & WAKTU CETAK -->
+            <div class="pkb-bottom-footer">
+                <span>Sumber: SAMSAT DIGITAL &bull; Status: <strong>{{ b.STATUS_BAYAR }}</strong></span>
+                <span>Waktu Cetak: <span id="waktu-cetak"></span></span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            const el = document.getElementById('waktu-cetak');
+            if (el) {
+                const now = new Date();
+                const opsiTanggal = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
+                const tgl = now.toLocaleDateString('id-ID', opsiTanggal);
+                const jam = now.toTimeString().split(' ')[0].replace(/:/g, '.');
+                el.textContent = `${tgl} pukul ${jam} WIB`;
+            }
+        })();
+
+        function simpanPdf() {
+            const elemen = document.getElementById('lembar-bukti');
+            const btn = document.getElementById('btnSimpanPdf');
+            const btnText = document.getElementById('btnSimpanPdfText');
+
+            if (typeof html2pdf === 'undefined') {
+                window.print();
+                return;
+            }
+
+            btn.disabled = true;
+            btnText.textContent = 'Menyimpan PDF...';
+
+            const styleAsli = elemen.getAttribute('style') || '';
+            elemen.style.width = '730px';
+            elemen.style.maxWidth = '730px';
+            elemen.style.padding = '18px 24px';
+            elemen.style.boxShadow = 'none';
+            elemen.style.border = 'none';
+
+            const noTrx = "{{ b.NO_TRANSAKSI }}".replace(/[^A-Za-z0-9_-]/g, '_');
+            const nopol = "{{ b.NO_POLISI }}".replace(/\s+/g, '_');
+            const opsi = {
+                margin: [6, 6, 6, 6],
+                filename: 'e-TBPKP_' + nopol + '_' + noTrx + '.pdf',
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: {
+                    scale: 2,
+                    useCORS: true,
+                    backgroundColor: '#ffffff',
+                    scrollX: 0,
+                    scrollY: 0
+                },
+                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+
+            html2pdf()
+                .set(opsi)
+                .from(elemen)
+                .save()
+                .finally(function() {
+                    if (styleAsli) {
+                        elemen.setAttribute('style', styleAsli);
+                    } else {
+                        elemen.removeAttribute('style');
+                    }
+                    btn.disabled = false;
+                    btnText.textContent = 'Simpan PDF';
+                });
+        }
+    </script>
+    <script src="{{ url_for('static', filename='page-loader.js') }}"></script>
+</body>
+</html>

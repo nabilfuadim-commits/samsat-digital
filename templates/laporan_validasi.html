@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Laporan Validasi Berkas &middot; SAMSAT DIGITAL</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        body.laporan-page {
+            background: #F5F7F8;
+            min-height: 100vh;
+        }
+
+        .laporan-wrap {
+            max-width: 1080px;
+            margin: 0 auto;
+            padding: 26px 16px 48px;
+        }
+
+        .laporan-toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 18px;
+        }
+
+        .laporan-toolbar-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        /* LEMBAR LAPORAN */
+        .laporan-sheet {
+            background: #ffffff;
+            color: #1B2621;
+            border: 1px solid #D4DCD8;
+            box-shadow: 0 18px 45px rgba(9, 37, 28, 0.08);
+            padding: 34px 38px 30px;
+            font-family: Arial, Helvetica, sans-serif;
+            font-size: 11px;
+            line-height: 1.4;
+        }
+
+        .laporan-top-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            font-size: 9.5px;
+            color: #4E5B56;
+            margin-bottom: 14px;
+        }
+
+        .laporan-brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding-bottom: 12px;
+            border-bottom: 3px solid #09251C;
+        }
+
+        .laporan-logo {
+            width: 38px;
+            height: 38px;
+            object-fit: contain;
+            flex-shrink: 0;
+        }
+
+        .laporan-brand-text {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+
+        .laporan-brand-text strong {
+            font-size: 18px;
+            letter-spacing: 0.02em;
+            color: #09251C;
+            line-height: 1.1;
+        }
+
+        .laporan-brand-text span {
+            font-size: 8.5px;
+            letter-spacing: 0.11em;
+            text-transform: uppercase;
+            color: #5A6660;
+            margin-top: 3px;
+        }
+
+        .laporan-brand-tag {
+            margin-left: auto;
+            text-align: right;
+            font-size: 9px;
+            font-weight: 800;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: #09251C;
+            background: #FFB22C;
+            padding: 7px 12px;
+            border-radius: 4px;
+            white-space: nowrap;
+        }
+
+        .laporan-title {
+            margin: 18px 0 4px;
+            text-align: center;
+            font-size: 15px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: #09251C;
+        }
+
+        .laporan-subtitle {
+            text-align: center;
+            font-size: 9.5px;
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+            color: #5A6660;
+            margin-bottom: 14px;
+        }
+
+        .laporan-title-rule {
+            height: 2px;
+            background: #FFB22C;
+            margin: 0 auto 18px;
+            width: 100%;
+        }
+
+        .laporan-meta-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            border: 1px solid #C3CDC8;
+            margin-bottom: 16px;
+        }
+
+        .laporan-meta-item {
+            padding: 7px 10px;
+            border-right: 1px solid #C3CDC8;
+            border-bottom: 1px solid #C3CDC8;
+            background: #ffffff;
+            min-width: 0;
+        }
+
+        .laporan-meta-grid .laporan-meta-item:nth-child(4n) {
+            border-right: none;
+        }
+
+        .laporan-meta-grid .laporan-meta-item:nth-last-child(-n + 4) {
+            border-bottom: none;
+        }
+
+        .laporan-meta-item span {
+            display: block;
+            font-size: 7.5px;
+            font-weight: 800;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: #5A6660;
+            margin-bottom: 2px;
+        }
+
+        .laporan-meta-item strong {
+            display: block;
+            font-size: 9.8px;
+            font-weight: 700;
+            color: #09251C;
+            overflow-wrap: anywhere;
+        }
+
+        .laporan-stats {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+
+        .laporan-stat {
+            padding: 9px 12px;
+            background: #F5F7F8;
+            border: 1px solid #C3CDC8;
+            border-left: 3px solid #09251C;
+        }
+
+        .laporan-stat span {
+            display: block;
+            font-size: 7.5px;
+            font-weight: 800;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: #5A6660;
+            margin-bottom: 2px;
+        }
+
+        .laporan-stat strong {
+            display: block;
+            font-size: 16px;
+            line-height: 1.1;
+            color: #09251C;
+        }
+
+        .laporan-stat.is-valid {
+            border-left-color: #09251C;
+        }
+
+        .laporan-stat.is-pending {
+            border-left-color: #FFB22C;
+        }
+
+        .laporan-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 8.8px;
+        }
+
+        .laporan-table thead {
+            display: table-header-group;
+        }
+
+        .laporan-table th {
+            background: #09251C;
+            color: #F5F7F8;
+            font-size: 7.6px;
+            font-weight: 800;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            text-align: left;
+            padding: 7px 8px;
+            border: 1px solid #09251C;
+            white-space: nowrap;
+        }
+
+        .laporan-table td {
+            padding: 6px 8px;
+            border: 1px solid #C3CDC8;
+            vertical-align: middle;
+        }
+
+        .laporan-table tbody tr:nth-child(even) td {
+            background: #F5F7F8;
+        }
+
+        .laporan-table tr {
+            page-break-inside: avoid;
+        }
+
+        .laporan-table .cell-center {
+            text-align: center;
+        }
+
+        .laporan-table .cell-nopol {
+            font-weight: 800;
+            white-space: nowrap;
+        }
+
+        .laporan-table .cell-pemilik strong {
+            display: block;
+            font-size: 9px;
+            color: #09251C;
+        }
+
+        .laporan-table .cell-pemilik span {
+            display: block;
+            font-size: 7.6px;
+            color: #5A6660;
+            margin-top: 1px;
+        }
+
+        .laporan-table .cell-mesin {
+            font-size: 8.2px;
+            color: #2E3A35;
+        }
+
+        .laporan-table .cell-mesin span {
+            display: block;
+        }
+
+        .pill-laporan {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 7.6px;
+            font-weight: 800;
+            letter-spacing: 0.02em;
+            white-space: nowrap;
+        }
+
+        .pill-laporan.is-valid {
+            background: #09251C;
+            color: #F5F7F8;
+        }
+
+        .pill-laporan.is-pending {
+            background: #FFB22C;
+            color: #09251C;
+        }
+
+        .laporan-empty {
+            text-align: center;
+            color: #5A6660;
+            font-style: italic;
+            padding: 16px 8px;
+        }
+
+        .laporan-notes {
+            margin-top: 10px;
+            font-size: 8.3px;
+            color: #5A6660;
+            line-height: 1.5;
+        }
+
+        .laporan-sign {
+            margin-top: 22px;
+            margin-left: auto;
+            width: 230px;
+            text-align: right;
+            page-break-inside: avoid;
+            font-size: 9.5px;
+            color: #09251C;
+        }
+
+        .laporan-sign-place {
+            margin-bottom: 42px;
+        }
+
+        .laporan-sign strong {
+            display: block;
+            font-size: 10px;
+            text-decoration: underline;
+        }
+
+        .laporan-sign small {
+            display: block;
+            font-size: 8px;
+            color: #5A6660;
+        }
+
+        .laporan-footer {
+            margin-top: 20px;
+            padding-top: 8px;
+            border-top: 1px solid #B9C4BF;
+            font-size: 8px;
+            color: #5A6660;
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        /* Tabel laporan dikembalikan sebagai tabel biasa di layar <=1100px
+           agar tidak ikut berubah menjadi kartu oleh style.css global */
+        @media screen and (max-width: 1100px) {
+            .laporan-table {
+                display: table;
+                table-layout: fixed;
+                width: 100%;
+            }
+
+            .laporan-table thead {
+                display: table-header-group;
+            }
+
+            .laporan-table tbody {
+                display: table-row-group;
+            }
+
+            .laporan-table tr {
+                display: table-row;
+            }
+
+            .laporan-table th,
+            .laporan-table td {
+                display: table-cell;
+                overflow-wrap: anywhere;
+            }
+
+            .laporan-table td::before {
+                content: none;
+            }
+
+            .laporan-table td > * {
+                justify-self: stretch;
+            }
+
+            /* Lebar kolom proporsional agar tabel muat di lebar layar mana pun */
+            .laporan-table th:nth-child(1) { width: 4% !important; }
+            .laporan-table th:nth-child(2) { width: 11% !important; }
+            .laporan-table th:nth-child(3) { width: 22% !important; }
+            .laporan-table th:nth-child(4) { width: 18% !important; }
+            .laporan-table th:nth-child(5) { width: 22% !important; }
+            .laporan-table th:nth-child(6) { width: 12% !important; }
+            .laporan-table th:nth-child(7) { width: 11% !important; }
+        }
+
+        /* LEMBAR LAPORAN MENYESUAIKAN LEBAR LAYAR (TABLET & HP) */
+        @media screen and (max-width: 900px) {
+            .laporan-wrap {
+                overflow-x: visible;
+                padding: 18px 12px 40px;
+            }
+
+            .laporan-toolbar {
+                position: sticky;
+                left: 0;
+            }
+
+            .laporan-sheet {
+                min-width: 0;
+                width: 100%;
+                padding: 22px 18px;
+            }
+
+            .laporan-top-meta {
+                flex-wrap: wrap;
+            }
+
+            .laporan-brand {
+                flex-wrap: wrap;
+            }
+
+            .laporan-table {
+                font-size: 8.2px;
+            }
+
+            .laporan-table th {
+                white-space: normal;
+                padding: 6px 5px;
+            }
+
+            .laporan-table td {
+                padding: 5px;
+                text-align: left;
+            }
+
+            .laporan-table .cell-center {
+                text-align: center;
+            }
+
+            .laporan-table .cell-nopol,
+            .pill-laporan {
+                white-space: normal;
+            }
+        }
+
+        /* HP KECIL: TABEL LAPORAN BERTUMPuk SEPERTI TABEL PORTAL LAINNYA */
+        @media screen and (max-width: 640px) {
+            .laporan-wrap {
+                padding: 14px 10px 36px;
+            }
+
+            .laporan-sheet {
+                padding: 18px 12px;
+            }
+
+            .laporan-meta-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+
+            .laporan-meta-grid .laporan-meta-item:nth-child(2n) {
+                border-right: none;
+            }
+
+            .laporan-meta-grid .laporan-meta-item:nth-last-child(-n + 2) {
+                border-bottom: none;
+            }
+
+            .laporan-table {
+                display: block;
+            }
+
+            .laporan-table thead {
+                display: none;
+            }
+
+            .laporan-table tbody,
+            .laporan-table tr {
+                display: block;
+            }
+
+            .laporan-table tbody tr {
+                border: 1px solid #C3CDC8;
+                border-radius: 12px;
+                margin-bottom: 10px;
+                padding: 2px 10px;
+            }
+
+            .laporan-table tbody tr:last-child {
+                margin-bottom: 0;
+            }
+
+            .laporan-table td {
+                display: grid;
+                grid-template-columns: 38% minmax(0, 1fr);
+                align-items: start;
+                gap: 10px;
+                padding: 7px 0;
+                border-bottom: 1px dashed rgba(9, 37, 28, 0.16);
+            }
+
+            .laporan-table td:last-child {
+                border-bottom: none;
+            }
+
+            .laporan-table td > * {
+                grid-column: 2;
+                justify-self: end;
+            }
+
+            .laporan-table td::before {
+                grid-column: 1;
+                color: #5A6660;
+                font-weight: 800;
+                font-size: 8px;
+                letter-spacing: 0.05em;
+                text-transform: uppercase;
+                text-align: left;
+            }
+
+            .laporan-table td:nth-of-type(1)::before { content: "No"; }
+            .laporan-table td:nth-of-type(2)::before { content: "No. Polisi"; }
+            .laporan-table td:nth-of-type(3)::before { content: "Pemilik"; }
+            .laporan-table td:nth-of-type(4)::before { content: "Merk / Tipe"; }
+            .laporan-table td:nth-of-type(5)::before { content: "No. Rangka / Mesin"; }
+            .laporan-table td:nth-of-type(6)::before { content: "Status Cek Fisik"; }
+            .laporan-table td:nth-of-type(7)::before { content: "Tgl. Validasi"; }
+
+            .laporan-table td[colspan] {
+                display: block;
+                text-align: center;
+            }
+
+            .laporan-table td[colspan]::before {
+                display: none;
+            }
+
+            .laporan-table .cell-center {
+                text-align: right;
+            }
+
+            .laporan-sign {
+                width: 100%;
+                max-width: 230px;
+            }
+        }
+
+        @media print {
+            @page {
+                size: A4 landscape;
+                margin: 9mm;
+            }
+
+            body.laporan-page {
+                background: #ffffff !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                min-width: 0 !important;
+            }
+
+            .no-print {
+                display: none !important;
+            }
+
+            .laporan-wrap {
+                max-width: 100% !important;
+                width: 100% !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                overflow: visible !important;
+            }
+
+            .laporan-sheet {
+                border: none !important;
+                box-shadow: none !important;
+                padding: 0 !important;
+                width: 100% !important;
+                min-width: 0 !important;
+            }
+
+            .laporan-sheet,
+            .laporan-sheet * {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+        }
+    </style>
+</head>
+<body class="laporan-page">
+    <div class="laporan-wrap">
+        <!-- BAR AKSI (TIDAK IKUT TERCETAK) -->
+        <div class="laporan-toolbar no-print">
+            <a href="{{ url_for('portal_loket') }}#validasi-kendaraan" class="btn btn-ghost">
+                <svg class="icon-tabler" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l14 0"/><path d="M5 12l6 6"/><path d="M5 12l6 -6"/></svg> Kembali ke Loket
+            </a>
+            <div class="laporan-toolbar-actions">
+                <button type="button" onclick="window.print()" class="btn btn-dark" data-tooltip="Cetak laporan">Cetak</button>
+                <a href="{{ url_for('loket_laporan_validasi', format='pdf', periode=periode, tanggal=tanggal_iso) }}" target="_blank" class="btn btn-lime" data-tooltip="Unduh laporan PDF">Unduh PDF</a>
+                <a href="{{ url_for('loket_laporan_validasi', format='xlsx', periode=periode, tanggal=tanggal_iso) }}" target="_blank" class="btn btn-lime" data-tooltip="Unduh laporan Excel">Unduh Excel</a>
+            </div>
+        </div>
+
+        <!-- LEMBAR LAPORAN VALIDASI -->
+        <div class="laporan-sheet" id="lembar-laporan">
+            <div class="laporan-top-meta">
+                <span>No. Laporan: LV/{{ dicetak.strftime('%Y%m%d') }}/{{ '%03d'|format(total) }}</span>
+                <span>Dicetak: {{ dicetak|tanggal_id }} pukul {{ dicetak.strftime('%H:%M') }} WIB</span>
+            </div>
+
+            <div class="laporan-brand">
+                <img src="{{ url_for('static', filename='images/logo.png') }}" alt="Logo SAMSAT Digital" class="laporan-logo">
+                <div class="laporan-brand-text">
+                    <strong>SAMSAT DIGITAL</strong>
+                    <span>Sistem Administrasi Manunggai Satu Atap</span>
+                </div>
+                <div class="laporan-brand-tag">Laporan Validasi Berkas</div>
+            </div>
+
+            <h1 class="laporan-title">Laporan Validasi Berkas Cek Fisik Kendaraan</h1>
+            <div class="laporan-subtitle">Rekap Status Validasi Cek Fisik &amp; Berkas Kendaraan Bermotor</div>
+            <div class="laporan-title-rule"></div>
+
+            <div class="laporan-meta-grid">
+                <div class="laporan-meta-item">
+                    <span>Periode</span>
+                    <strong>{{ periode_label }}</strong>
+                </div>
+                <div class="laporan-meta-item">
+                    <span>Rentang Data</span>
+                    <strong>{{ mulai|tanggal_id }} &ndash; {{ akhir|tanggal_id }}</strong>
+                </div>
+                <div class="laporan-meta-item">
+                    <span>Petugas</span>
+                    <strong>{{ nama_petugas }}</strong>
+                </div>
+                <div class="laporan-meta-item">
+                    <span>Sumber Data</span>
+                    <strong>Basis Data SAMSAT Digital</strong>
+                </div>
+            </div>
+
+            <div class="laporan-stats">
+                <div class="laporan-stat">
+                    <span>Total Berkas</span>
+                    <strong>{{ total }}</strong>
+                </div>
+                <div class="laporan-stat is-valid">
+                    <span>Tervalidasi</span>
+                    <strong>{{ total_valid }}</strong>
+                </div>
+                <div class="laporan-stat is-pending">
+                    <span>Belum Tervalidasi</span>
+                    <strong>{{ total_tunggu }}</strong>
+                </div>
+            </div>
+
+            <table class="laporan-table">
+                <thead>
+                    <tr>
+                        <th style="width: 34px;">No</th>
+                        <th style="width: 86px;">No. Polisi</th>
+                        <th style="width: 190px;">Pemilik</th>
+                        <th style="width: 160px;">Merk / Tipe</th>
+                        <th style="width: 200px;">No. Rangka / Mesin</th>
+                        <th style="width: 96px;">Status Cek Fisik</th>
+                        <th style="width: 90px;">Tgl. Validasi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in data %}
+                    <tr>
+                        <td class="cell-center">{{ loop.index }}</td>
+                        <td class="cell-nopol">{{ item.NO_POLISI }}</td>
+                        <td class="cell-pemilik">
+                            <strong>{{ item.NAMA_LENGKAP }}</strong>
+                            <span>NIK: {{ item.NIK }}</span>
+                        </td>
+                        <td>{{ item.MERK_TIPE }}{% if item.TAHUN_PEMBUATAN %} ({{ item.TAHUN_PEMBUATAN.year or item.TAHUN_PEMBUATAN }}){% endif %}</td>
+                        <td class="cell-mesin">
+                            <span>R: {{ item.NO_RANGKA or '-' }}</span>
+                            <span>M: {{ item.NO_MESIN or '-' }}</span>
+                        </td>
+                        <td class="cell-center">
+                            {% if item.STATUS_CEK_FISIK == 'Tervalidasi' %}
+                                <span class="pill-laporan is-valid">{{ item.STATUS_CEK_FISIK }}</span>
+                            {% else %}
+                                <span class="pill-laporan is-pending">{{ item.STATUS_CEK_FISIK or 'Menunggu Validasi' }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="cell-center">{{ item.TGL_VALIDASI|tanggal_id }}</td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="7" class="laporan-empty">Tidak ada data validasi pada periode ini.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+
+            <p class="laporan-notes">
+                Catatan: laporan ini memuat data kendaraan yang telah divalidasi pada periode terpilih.
+                Status cek fisik mengikuti data terbaru pada basis data SAMSAT Digital. Dokumen ini
+                dihasilkan otomatis dan sah sebagai rekap internal petugas loket.
+            </p>
+
+            <div class="laporan-sign">
+                <div class="laporan-sign-place">Surabaya, {{ dicetak|tanggal_id }}</div>
+                <div>Petugas Loket</div>
+                <strong>{{ nama_petugas }}</strong>
+                <small>Nama &amp; Tanda Tangan</small>
+            </div>
+
+            <div class="laporan-footer">
+                <span>SAMSAT DIGITAL &bull; Laporan Validasi Berkas Cek Fisik</span>
+                <span>Periode: {{ periode_label }}</span>
+            </div>
+        </div>
+    </div>
+
+    {% if cetak %}
+    <script>
+        window.addEventListener('load', function () {
+            window.setTimeout(function () { window.print(); }, 450);
+        });
+    </script>
+    {% endif %}
+    <script src="{{ url_for('static', filename='page-loader.js') }}"></script>
+</body>
+</html>

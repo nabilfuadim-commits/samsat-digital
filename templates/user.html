@@ -1,0 +1,700 @@
+{% extends "base.html" %}
+
+{% block title %}Portal Wajib Pajak{% endblock %}
+
+{% block content %}
+<!-- HERO BENTO -->
+<section class="hero-bento">
+    <div class="hero-top">
+        <div>
+            <span class="eyebrow">&bull; SISTEM ADMINISTRASI MANUNGGAL SATU ATAP</span>
+            <h1>Pajak lebih mudah &amp; transparan.</h1>
+            <p class="hero-desc">
+                Cek rincian penetapan PKB &amp; SWDKLLJ, pantau status validasi cek fisik.
+            </p>
+            <div class="hero-actions">
+                <button type="button" data-scroll="#cek-tagihan" class="btn btn-lime">
+                    <span>Cek Tagihan</span>
+                    <span class="arrow-circle">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M5 12l14 0"/>
+        <path d="M13 18l6 -6"/>
+        <path d="M13 6l6 6"/>
+    </svg>
+</span>
+                </button>
+                <button type="button" data-scroll="#form-pendaftaran" class="btn btn-ghost">Pendaftaran Baru</button>
+                <button type="button" data-scroll="#berita-eksternal" class="btn btn-dark btn-sm">Info &amp; Edukasi</button>
+            </div>
+        </div>
+
+        <div class="hero-widgets">
+            <div class="widget-card widget-blue">
+                <div>
+                    <span class="widget-label">Status Sistem</span>
+                    <div class="widget-value">Online 24/7</div>
+                    <span class="widget-sub">Cek tagihan dan pantau status validasi berkas kapan saja dari mana saja.</span>
+                </div>
+            </div>
+
+            <div class="widget-card widget-dark">
+                <div>
+                    <span class="dot-lime"></span>
+                    <h3>Data pribadi terenkripsi.</h3>
+                </div>
+                <p>Seluruh informasi identitas dan kendaraan Anda dijaga kerahasiaannya oleh sistem.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- TAHAP 1: CEK TAGIHAN & BUKTI BAYAR -->
+<section id="cek-tagihan" class="card card-public" style="margin-top: 15px;">
+    <div class="section-header-split">
+        <div>
+            <span class="eyebrow">&bull; Layanan mandiri</span>
+            <h2>Cek Tagihan &amp; Bukti Bayar</h2>
+        </div>
+        <p class="section-sub">Masukkan 16 digit NIK sesuai KTP untuk melihat daftar kendaraan dan status pelunasan pajak.</p>
+    </div>
+
+    <form method="GET" action="{{ url_for('portal_user') }}" class="search-bar">
+        <input type="text" name="nik" maxlength="16" placeholder="Masukkan NIK 35............" value="{{ nik_cari }}" required>
+        <button type="submit" class="btn btn-lime">
+            <span>Cari Data</span>
+            <span class="arrow-circle">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M5 12l14 0"/>
+        <path d="M13 18l6 -6"/>
+        <path d="M13 6l6 6"/>
+    </svg>
+</span>
+        </button>
+    </form>
+
+    {% if nik_cari and not profil %}
+        <div class="empty-state">
+            NIK <strong>{{ nik_cari }}</strong> belum terdaftar di sistem. Silakan lengkapi pendaftaran di bawah.
+        </div>
+    {% endif %}
+
+    {% if profil %}
+        <!-- BENTO 4 STATISTIK PROFIL -->
+        <div class="bento-stats-4" style="margin-top: 20px; margin-bottom: 20px;">
+            <div class="bento-box bg-soft">
+                <span class="box-label">Nama Pemilik</span>
+                <div class="box-title">{{ profil.NAMA_LENGKAP }}</div>
+                <span class="box-foot">NIK: {{ profil.NIK }}</span>
+            </div>
+            <div class="bento-box bg-lime-card">
+                <span class="box-label" style="color: var(--green-ink);">Total Kendaraan</span>
+                <div class="box-number">{{ daftar_kendaraan|length }} Unit</div>
+                <span class="box-foot" style="color: var(--green-ink);">Terdaftar atas NIK ini</span>
+            </div>
+            <div class="bento-box bg-blue-card">
+                <span class="box-label">Tagihan Tercatat</span>
+                <div class="box-number">{{ daftar_tagihan|length }}</div>
+                <span class="box-foot">Penetapan pajak tahunan</span>
+            </div>
+            <div class="bento-box bg-soft">
+                <span class="box-label">Kontak Terdaftar</span>
+                <div class="box-title">{{ profil.NO_HP }}</div>
+                <span class="box-foot">{{ profil.ALAMAT }}</span>
+            </div>
+        </div>
+
+        <h3 class="sub-title">Kendaraan Terdaftar &amp; Validasi Cek Fisik</h3>
+        <div class="tabel-kendaraan">
+            <table>
+                <thead>
+                    <tr>
+                        <th>No. Polisi</th>
+                        <th>Kode Jenis</th>
+                        <th>Merk / Tipe</th>
+                        <th>No. Rangka / Mesin</th>
+                        <th>Status Cek Fisik</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for k in daftar_kendaraan %}
+                    <tr>
+                        <td><span class="tag-code">{{ k.NO_POLISI }}</span></td>
+                        <td><span class="tag-code">{{ k.KODE_JENIS }}</span></td>
+                        <td>{{ k.MERK_TIPE }} ({{ k.TAHUN_PEMBUATAN }})</td>
+                        <td style="font-size: 12px; color: var(--text-muted);">
+                            R: {{ k.NO_RANGKA }}<br>
+                            M: {{ k.NO_MESIN }}
+                        </td>
+                        <td>
+                            {% if k.STATUS_CEK_FISIK == 'Tervalidasi' %}
+                                <span class="pill pill-green">{{ k.STATUS_CEK_FISIK }}</span>
+                            {% else %}
+                                <span class="pill pill-amber">{{ k.STATUS_CEK_FISIK or 'Menunggu Validasi' }}</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <h3 class="sub-title">Rincian Penetapan Tagihan &amp; Bukti Bayar</h3>
+        <div class="tabel-tagihan">
+            <table>
+                <thead>
+                    <tr>
+                        <th>No. Polisi &amp; Kode Bayar</th>
+                        <th>Tahun &amp; Jatuh Tempo</th>
+                        <th>Rincian Biaya</th>
+                        <th>Status</th>
+                        <th>Aksi &amp; Bukti Bayar</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for t in daftar_tagihan %}
+                    {% set pkb = (t.POKOK_PKB or 0)|float %}
+                    {% set swd = (t.TARIF_SWDKLLJ or 0)|float %}
+                    {% set denda = (t.NOMINAL_DENDA_PKB or 0)|float %}
+                    {% set total = pkb + swd + denda %}
+                    <tr>
+                        <td>
+                            <strong>{{ t.NO_POLISI }}</strong><br>
+                            <span class="tag-code" style="display: inline-block; margin-top: 4px;">{{ t.KODE_BAYAR or '-' }}</span>
+                        </td>
+                        <td style="font-size: 12.5px;">
+                            <strong>Tahun {{ t.TAHUN_PAJAK }}</strong><br>
+                            <span style="color: var(--text-muted);">JT: {{ t.TGL_JATUH_TEMPO }}</span>
+                            {% if (t.BULAN_TELAT or 0) > 0 %}
+                                <br><span style="color: var(--green-ink); background: var(--amber-soft); padding: 2px 9px; border-radius: 999px; font-weight: 700; display: inline-block; margin-top: 3px;">Telat {{ t.BULAN_TELAT }} bln</span>
+                            {% endif %}
+                        </td>
+                        <td style="font-size: 12.5px;">
+                            PKB: Rp {{ "{:,.0f}".format(pkb) }}<br>
+                            SWD: Rp {{ "{:,.0f}".format(swd) }}<br>
+                            Denda: Rp {{ "{:,.0f}".format(denda) }}<br>
+                            <strong>Total: Rp {{ "{:,.0f}".format(total) }}</strong>
+                        </td>
+                        <td>
+                            {% if t.STATUS_BAYAR == 'Lunas' %}
+                                <span class="pill pill-green">Lunas</span>
+                            {% else %}
+                                <span class="pill pill-amber">{{ t.STATUS_BAYAR or 'Belum Lunas' }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if t.STATUS_BAYAR == 'Lunas' %}
+                                <a href="{{ url_for('cetak_bukti_bayar', no_transaksi=t.NO_TRANSAKSI) }}" target="_blank" class="btn btn-dark btn-sm">
+                                    Cetak e-TBPKP
+                                </a>
+                            {% else %}
+                                <button type="button"
+        class="btn btn-red btn-sm btn-arrow-dynamic"
+        data-nopol="{{ t.NO_POLISI }}"
+        data-tahun="{{ t.TAHUN_PAJAK }}"
+        data-kode="{{ t.KODE_BAYAR }}"
+        data-total="{{ '{:,.0f}'.format(total) }}"
+        onclick="bukaModalBayar(this)">
+    <span>Bayar Sekarang</span>
+    <svg class="arrow-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M5 12l14 0"/>
+        <path d="M13 18l6 -6"/>
+        <path d="M13 6l6 6"/>
+    </svg>
+</button>
+
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="5" style="text-align: center; color: var(--text-muted);">Belum ada penetapan tagihan pajak untuk kendaraan Anda.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% endif %}
+</section>
+
+<!-- TAHAP 2: FORM PENGAJUAN DATA PEMILIK & CEK FISIK -->
+<section id="form-pendaftaran" class="card card-public card-tint">
+    <div class="section-header-split">
+        <div>
+            <span class="eyebrow">&bull; LAYANAN PENDAFTARAN</span>
+            <h2>Pendaftaran Wajib Pajak &amp; Cek Fisik</h2>
+        </div>
+        <p class="section-sub">Lengkapi data KTP pemilik dan identitas STNK kendaraan untuk diverifikasi oleh Petugas Loket.</p>
+    </div>
+
+    <form action="{{ url_for('user_daftar_kendaraan') }}" method="POST">
+        <div class="form-grid">
+            <div class="form-group">
+                <label for="inputNik">NIK Pemilik (16 Digit KTP) *</label>
+                <input type="text" id="inputNik" name="NIK" maxlength="16" required placeholder="35...............">
+            </div>
+            <div class="form-group">
+                <label for="inputNama">Nama Lengkap Sesuai KTP *</label>
+                <input type="text" id="inputNama" name="NAMA_LENGKAP" required placeholder="Nama lengkap">
+            </div>
+            <div class="form-group">
+                <label for="inputHp">Nomor HP Aktif *</label>
+                <input type="text" id="inputHp" name="NO_HP" required placeholder="08...............">
+            </div>
+            <div class="form-group">
+                <label for="inputEmail">Alamat Email *</label>
+                <input type="email" id="inputEmail" name="EMAIL" required placeholder="...@email.com">
+            </div>
+            <div class="form-group full-width">
+                <label for="inputAlamat">Alamat Domisili*</label>
+                <input type="text" id="inputAlamat" name="ALAMAT" required placeholder="Jl. *** No. ***, Kota">
+            </div>
+
+            <div class="form-group">
+                <label for="inputNopol">Nomor Polisi*</label>
+                <input type="text" id="inputNopol" name="NO_POLISI" maxlength="10" required placeholder="L 1234 AB">
+            </div>
+            <div class="form-group">
+                <label for="selectJenis">Jenis Kendaraan *</label>
+                <select id="selectJenis" name="KODE_JENIS" required>
+                    {% for j in jenis_kendaraan %}
+                        <option value="{{ j.KODE_JENIS }}">{{ j.KODE_JENIS }} - {{ j.NAMA_JENIS or j.JENIS_KENDARAAN or '' }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="inputRangka">Nomor Rangka (Cek Fisik) *</label>
+                <input type="text" id="inputRangka" name="NO_RANGKA" maxlength="30" required placeholder="MH1xxxxxxxxxxxx">
+            </div>
+            <div class="form-group">
+                <label for="inputMesin">Nomor Mesin (Cek Fisik) *</label>
+                <input type="text" id="inputMesin" name="NO_MESIN" maxlength="30" required placeholder="JM1xxxxxxxxxxxx">
+            </div>
+            <div class="form-group">
+                <label for="inputMerk">Merk / Tipe Kendaraan *</label>
+                <input type="text" id="inputMerk" name="MERK_TIPE" required placeholder="Honda Vario 160">
+            </div>
+            <div class="form-group">
+                <label for="inputTahun">Tanggal / Tahun Pembuatan *</label>
+                <input type="date" id="inputTahun" name="TAHUN_PEMBUATAN" required>
+            </div>
+        </div>
+
+        <div style="display: flex; justify-content: flex-end; margin-top: 20px;">
+            <button type="submit" class="btn btn-lime">
+                <span>Kirim Berkas</span>
+                <span class="arrow-circle">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M5 12l14 0"/>
+        <path d="M13 18l6 -6"/>
+        <path d="M13 6l6 6"/>
+    </svg>
+</span>
+            </button>
+        </div>
+    </form>
+</section>
+
+<!-- TAHAP 3: BERITA & ARTIKEL EKSTERNAL -->
+<section id="berita-eksternal" class="card card-public card-cream">
+    <div class="section-header-split">
+        <div>
+            <span class="eyebrow">&bull; INFORMASI &amp; EDUKASI</span>
+            <h2>Informasi Pajak, STNK &amp; Keselamatan Berkendara</h2>
+        </div>
+
+        <div style="display: flex; flex-wrap: wrap; gap: 8px;" id="filter-berita">
+            <button type="button" class="btn btn-sm btn-lime" onclick="filterBerita('Semua', this)">Semua</button>
+            <button type="button" class="btn btn-sm btn-ghost" onclick="filterBerita('Perpajakan', this)">Perpajakan</button>
+            <button type="button" class="btn btn-sm btn-ghost" onclick="filterBerita('STNK', this)">STNK</button>
+            <button type="button" class="btn btn-sm btn-ghost" onclick="filterBerita('Keamanan Berkendara', this)">Keamanan Berkendara</button>
+        </div>
+    </div>
+
+    <div class="berita-grid">
+        {% for item in daftar_berita %}
+        <article class="berita-card" data-kategori="{{ item.KATEGORI }}">
+            {% if item.GAMBAR %}
+            <div class="berita-img-wrap">
+                <img src="{{ item.GAMBAR }}" alt="Ilustrasi: {{ item.JUDUL }}" loading="lazy" width="400" height="210"
+                     onerror="this.closest('.berita-img-wrap').remove()">
+            </div>
+            {% endif %}
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px;">
+                <span class="tag-code">{{ item.KATEGORI }}</span>
+                <small style="color: var(--text-muted); font-weight: 700;">{{ item.SUMBER }}</small>
+            </div>
+
+            <h3 style="font-size: 16.5px; line-height: 1.45; margin-bottom: 8px;">
+                {{ item.JUDUL }}
+            </h3>
+
+            <p style="font-size: 13.5px; color: var(--text-muted); line-height: 1.6; flex-grow: 1; margin-bottom: 16px;">
+                {{ item.RINGKASAN }}
+            </p>
+
+            <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border-light); padding-top: 12px;">
+                <small style="color: var(--text-muted); font-size: 11.5px;">{{ item.TANGGAL }}</small>
+                <a href="{{ item.LINK }}" target="_blank" rel="noopener noreferrer" class="btn btn-dark btn-sm">
+                    Baca Sumber &nearr;
+                </a>
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+</section>
+
+<!-- MODAL PEMBAYARAN TAGIHAN (QRIS & MINIMARKET INDOMARET / ALFAMART) -->
+<div id="modal-bayar" class="modal-backdrop" onclick="if(event.target === this) tutupModalBayar()">
+    <div class="modal-box" style="max-width: 480px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+            <span class="eyebrow" style="margin-bottom: 0;">&bull; PEMBAYARAN PAJAK DIGITAL</span>
+            <button type="button" onclick="tutupModalBayar()" class="btn btn-ghost btn-sm" data-tooltip="Tutup pembayaran"><svg class="icon-tabler" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg> Tutup</button>
+        </div>
+
+        <h3 id="bayar-judul" style="font-size: 16.5px; margin-bottom: 4px;">Tagihan Kendaraan</h3>
+        <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 14px;">
+            Total yang harus dibayar: <strong id="bayar-total" style="color: var(--text-main); font-size: 16px;">Rp 0</strong>
+        </p>
+
+        <!-- Pilihan Metode Pembayaran -->
+        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 18px;" id="tab-metode">
+            <button type="button" class="btn btn-sm btn-lime" style="justify-content: center;" onclick="pilihMetode('qris', this)">QRIS</button>
+            <button type="button" class="btn btn-sm btn-ghost" style="justify-content: center;" onclick="pilihMetode('indomaret', this)">Indomaret</button>
+            <button type="button" class="btn btn-sm btn-ghost" style="justify-content: center;" onclick="pilihMetode('alfamart', this)">Alfamart</button>
+        </div>
+
+        <!-- Panel 1: QRIS -->
+        <div id="panel-qris" class="panel-metode">
+    <div class="qris-title">QRIS SAMSAT DIGITAL</div>
+    <small class="qris-subtitle">
+        Scan menggunakan GoPay, OVO, DANA, ShopeePay, atau Mobile Banking
+    </small>
+
+    <div class="qris-box">
+        <img src="{{ url_for('static', filename='images/qris_samsat.jpg') }}"
+             alt="QRIS Pembayaran SAMSAT"
+             class="qris-img"
+             onerror="this.onerror=null; this.src='data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 120 120%22><rect width=%22120%22 height=%22120%22 fill=%22%23ffffff%22/><rect x=%2210%22 y=%2210%22 width=%2230%22 height=%2230%22 fill=%22none%22 stroke=%22%230f172a%22 stroke-width=%226%22/><rect x=%2218%22 y=%2218%22 width=%2214%22 height=%2214%22 fill=%22%230f172a%22/><rect x=%2280%22 y=%2210%22 width=%2230%22 height=%2230%22 fill=%22none%22 stroke=%22%230f172a%22 stroke-width=%226%22/><rect x=%2288%22 y=%2218%22 width=%2214%22 height=%2214%22 fill=%22%230f172a%22/><rect x=%2210%22 y=%2280%22 width=%2230%22 height=%2230%22 fill=%22none%22 stroke=%22%230f172a%22 stroke-width=%226%22/><rect x=%2218%22 y=%2288%22 width=%2214%22 height=%2214%22 fill=%22%230f172a%22/><rect x=%2252%22 y=%2214%22 width=%228%22 height=%228%22 fill=%22%230f172a%22/><rect x=%2252%22 y=%2230%22 width=%2216%22 height=%228%22 fill=%22%230f172a%22/><rect x=%2214%22 y=%2252%22 width=%2216%22 height=%228%22 fill=%22%230f172a%22/><rect x=%2246%22 y=%2246%22 width=%2228%22 height=%2228%22 fill=%22%23bef264%22 stroke=%22%230f172a%22 stroke-width=%224%22/><rect x=%2284%22 y=%2252%22 width=%2222%22 height=%228%22 fill=%22%230f172a%22/><rect x=%2252%22 y=%2284%22 width=%228%22 height=%2222%22 fill=%22%230f172a%22/><rect x=%2272%22 y=%2276%22 width=%2214%22 height=%2214%22 fill=%22%230f172a%22/><rect x=%2294%22 y=%2294%22 width=%2216%22 height=%2216%22 fill=%22%230f172a%22/></svg>';">
+    </div>
+
+    <div class="qris-ref-wrap">
+        Ref Tagihan: <strong id="qris-ref">PAY-0000</strong>
+    </div>
+</div>
+
+<style>
+    #panel-qris {
+        width: 100%;
+        box-sizing: border-box;
+        text-align: center;
+        background: var(--bg-soft);
+        border: 1px solid var(--border-light);
+        border-radius: var(--radius-lg);
+        padding: clamp(6px, 1.5vw, 9px);
+    }
+
+    .qris-title {
+        font-weight: 800;
+        font-size: clamp(13.5px, 2.5vw, 15px);
+        margin-bottom: 4px;
+    }
+
+    .qris-subtitle {
+        color: var(--text-muted);
+        display: block;
+        font-size: clamp(11.5px, 2vw, 12.5px);
+        line-height: 1.4;
+        margin-bottom: 12px;
+    }
+
+    .qris-box {
+        background: var(--bg-surface);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto;
+        padding: 5px;
+        border-radius: 16px;
+        border: 1px solid var(--border-light);
+        /* Ukuran otomatis: minimal 165px di HP kecil, ideal 45% lebar layar, maksimal 220px di desktop */
+        width: clamp(165px, 48vw, 220px);
+        aspect-ratio: 1 / 1;
+        box-sizing: border-box;
+    }
+
+    .qris-img {
+        width: 130%;
+        height: 130%;
+        object-fit: contain;
+        display: block;
+    }
+
+    .qris-ref-wrap {
+        margin-top: 10px;
+        font-size: 12px;
+        color: var(--text-muted);
+        word-break: break-all;
+    }
+</style>
+
+
+        <!-- Panel 2: Gerai Retail (Indomaret / Alfamart) -->
+<div id="panel-retail" class="panel-metode" style="display: none;">
+    <div class="retail-header">
+        <strong id="retail-nama" class="retail-title">Gerai Indomaret</strong>
+    </div>
+
+    <p class="retail-desc">
+        Tunjukkan kode pembayaran unik di bawah ini kepada kasir <strong id="retail-kasir">Indomaret</strong> untuk menyelesaikan transaksi pajak kendaraan:
+    </p>
+
+    <div class="retail-code-box">
+        <code id="retail-kode-unik" class="retail-code-text">
+            IDM-8890123456
+        </code>
+        <button type="button" onclick="salinKodeBayar()" class="btn btn-dark btn-sm retail-copy-btn" id="btn-salin" data-tooltip="Salin kode bayar">
+            <svg class="icon-tabler" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666"/><path d="M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1"/></svg> Salin
+        </button>
+    </div>
+
+    <ul class="retail-steps">
+        <li>Sampaikan ke kasir: <strong>"Pembayaran e-SAMSAT / Pajak Kendaraan"</strong>.</li>
+        <li>Simpan struk fisik dari kasir untuk diunggah/divalidasi Petugas Loket.</li>
+    </ul>
+</div>
+
+<style>
+    #panel-retail {
+        width: 100%;
+        box-sizing: border-box;
+        background: var(--bg-soft);
+        border: 1px solid var(--border-light);
+        border-radius: var(--radius-lg);
+        padding: clamp(14px, 3vw, 20px);
+    }
+
+    .retail-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 10px;
+    }
+
+    .retail-title {
+        font-size: clamp(14.5px, 2.5vw, 16px);
+    }
+
+    .retail-desc {
+        font-size: clamp(12px, 2vw, 13px);
+        color: var(--text-muted);
+        line-height: 1.5;
+        margin: 0 0 12px 0;
+    }
+.retail-steps {
+    font-size: 11.5px; /* Ubah angka ini sesuai keinginan (misal: 11px atau 12px) */
+    line-height: 1.5; /* Mengatur kerapatan jarak antar baris */
+    color: var(--text-muted);
+    margin: 12px 0 0 0;
+    padding-left: 16px; /* Mengatur jarak titik bullet dari tepi kiri */
+    text-align: left;
+}
+
+.retail-steps li {
+    margin-bottom: 4px; /* Jarak antar poin list */
+}
+
+.retail-steps li:last-child {
+    margin-bottom: 0; /* Menghapus jarak berlebih di poin terakhir */
+}
+
+.retail-code-box {
+    background: var(--bg-surface);
+    border: 1.5px dashed var(--text-main);
+    border-radius: var(--radius-lg);
+    padding: 12px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    box-sizing: border-box;
+}
+
+.retail-code-text {
+    font-size: clamp(14px, 3.6vw, 17px);
+    font-weight: 800;
+    letter-spacing: 0.8px;
+    color: var(--text-main);
+    word-break: break-all;
+}
+
+.retail-copy-btn {
+    flex-shrink: 0;
+    width: auto !important;
+    min-width: unset !important;
+    padding: 8px 18px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+}
+
+/* Layar HP sempit (< 380px): Tombol turun ke tengah dengan ukuran pas (tidak melebar penuh) */
+@media (max-width: 380px) {
+    .retail-code-box {
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        gap: 10px;
+    }
+
+    .retail-copy-btn {
+        width: auto !important;
+        padding: 7px 24px;
+    }
+}
+
+
+    /* Penyesuaian khusus HP layar sangat kecil (< 380px) */
+    @media (max-width: 380px) {
+        .retail-code-box {
+            flex-direction: column;
+            align-items: stretch;
+            text-align: center;
+        }
+        .retail-copy-btn {
+            width: 100%;
+        }
+    }
+</style>
+
+    </div>
+
+<style>
+.empty-state {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-strong);
+    border-left: 4px solid #FFB22C;
+    border-radius: var(--radius-lg);
+    padding: 17px 20px;
+    font-size: 13.5px;
+    color: #09251C;
+    text-align: center;
+}
+.berita-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 18px;
+}
+.berita-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-light);
+    border-radius: 24px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    box-shadow: var(--shadow-card);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.berita-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 16px 34px rgba(9, 37, 28, 0.12);
+}
+.berita-img-wrap {
+    margin: -20px -20px 16px -20px;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    border-radius: 24px 24px 0 0;
+    background: var(--bg-soft);
+}
+.berita-img-wrap img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+</style>
+
+<script>
+function filterBerita(kategori, tombolAktif) {
+    document.querySelectorAll('#filter-berita .btn').forEach(btn => {
+        btn.classList.remove('btn-lime');
+        btn.classList.add('btn-ghost');
+    });
+    tombolAktif.classList.remove('btn-ghost');
+    tombolAktif.classList.add('btn-lime');
+
+    document.querySelectorAll('.berita-card').forEach(card => {
+        const katCard = card.getAttribute('data-kategori');
+        card.style.display = (kategori === 'Semua' || katCard === kategori) ? 'flex' : 'none';
+    });
+}
+
+let dataTagihanAktif = { kode: '', nopol: '', tahun: '', total: '' };
+
+function bukaModalBayar(btn) {
+    dataTagihanAktif = {
+        kode: btn.getAttribute('data-kode'),
+        nopol: btn.getAttribute('data-nopol'),
+        tahun: btn.getAttribute('data-tahun'),
+        total: btn.getAttribute('data-total')
+    };
+
+    document.getElementById('bayar-judul').textContent = `Bayar Pajak ${dataTagihanAktif.nopol} (${dataTagihanAktif.tahun})`;
+    document.getElementById('bayar-total').textContent = `Rp ${dataTagihanAktif.total}`;
+    document.getElementById('qris-ref').textContent = dataTagihanAktif.kode;
+
+    const tombolPertama = document.querySelector('#tab-metode .btn');
+    pilihMetode('qris', tombolPertama);
+
+    document.getElementById('modal-bayar').classList.add('aktif');
+}
+
+function tutupModalBayar() {
+    document.getElementById('modal-bayar').classList.remove('aktif');
+}
+
+function pilihMetode(metode, tombolAktif) {
+    document.querySelectorAll('#tab-metode .btn').forEach(b => {
+        b.classList.remove('btn-lime');
+        b.classList.add('btn-ghost');
+    });
+    tombolAktif.classList.remove('btn-ghost');
+    tombolAktif.classList.add('btn-lime');
+
+    const panelQris = document.getElementById('panel-qris');
+    const panelRetail = document.getElementById('panel-retail');
+
+    if (metode === 'qris') {
+        panelQris.style.display = 'block';
+        panelRetail.style.display = 'none';
+    } else {
+        panelQris.style.display = 'none';
+        panelRetail.style.display = 'block';
+
+        const isIndomaret = (metode === 'indomaret');
+        const namaGerai = isIndomaret ? 'Indomaret' : 'Alfamart';
+        const prefixKode = isIndomaret ? 'IDM' : 'ALF';
+        const kodeBersih = dataTagihanAktif.kode.replace(/[^A-Z0-9]/gi, '');
+
+        document.getElementById('retail-nama').textContent = `Gerai ${namaGerai}`;
+        document.getElementById('retail-kasir').textContent = namaGerai;
+        document.getElementById('retail-kode-unik').textContent = `${prefixKode}-${kodeBersih}`;
+        document.getElementById('btn-salin').innerHTML = ICON_SALIN;
+    }
+}
+
+const ICON_SALIN = '<svg class="icon-tabler" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666"/><path d="M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1"/></svg> Salin';
+const ICON_TERSALIN = '<svg class="icon-tabler" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5l10 -10"/></svg> Tersalin';
+
+function salinKodeBayar() {
+    const teksKode = document.getElementById('retail-kode-unik').textContent.trim();
+    navigator.clipboard.writeText(teksKode).then(() => {
+        const btn = document.getElementById('btn-salin');
+        btn.innerHTML = ICON_TERSALIN;
+        setTimeout(() => btn.innerHTML = ICON_SALIN, 2000);
+    });
+}
+</script>
+{% endblock %}

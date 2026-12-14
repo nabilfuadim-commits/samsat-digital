@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+
+{% block title %}Masuk{% endblock %}
+
+{% block content %}
+<div class="login-hub">
+    <span class="eyebrow">&bull; OTORISASI PETUGAS SAMSAT</span>
+    <h2 style="margin-bottom: 12px;">Portal Masuk Internal</h2>
+    <p style="font-size: 14px; color: var(--text-muted); margin-bottom: 20px;">
+        Klik tombol di bawah untuk membuka formulir masuk Petugas Loket atau Administrator.
+    </p>
+    <div style="display: flex; justify-content: center; gap: 12px; flex-wrap: wrap;">
+        <a href="{{ url_for('portal_user') }}" class="btn btn-ghost">Kembali ke Portal User</a>
+        <button type="button" onclick="bukaModalLogin()" class="btn btn-lime">
+            <span>Buka Form Login</span>
+            <span class="arrow-circle"><svg class="icon-tabler" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l14 0"/><path d="M13 18l6 -6"/><path d="M13 6l6 6"/></svg></span>
+        </button>
+    </div>
+</div>
+{% endblock %}

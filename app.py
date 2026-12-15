@@ -628,26 +628,31 @@ def portal_loket():
         today_iso=date.today().strftime('%Y-%m-%d')
     )
 # Proses 1.2.2: Validasi Cek Fisik Kendaraan
-@app.route('/loket/validasi-fisik/<no_polisi>', methods=['POST'])
+@app.route('/loket/validasi-fisik/<path:no_polisi>', methods=['POST'])
 @role_required(['loket', 'admin'])
 def loket_validasi_fisik(no_polisi):
+    no_polisi_clean = no_polisi.strip()
     conn = get_db_connection()
     try:
         with conn.cursor() as cursor:
             cursor.execute("""
                 UPDATE kendaraan
                 SET STATUS_CEK_FISIK = 'Tervalidasi', TGL_VALIDASI = %s
-                WHERE NO_POLISI = %s
-            """, (date.today(), no_polisi))
+                WHERE TRIM(NO_POLISI) = %s
+            """, (date.today(), no_polisi_clean))
+            
+            if cursor.rowcount == 0:
+                flash(f'Gagal: Nomor polisi "{no_polisi_clean}" tidak ditemukan di database.', 'error')
+                return redirect(url_for('portal_loket'))
+                
         conn.commit()
-        flash(f'Berkas cek fisik kendaraan {no_polisi} berhasil divalidasi.', 'success')
+        flash(f'Berkas cek fisik kendaraan {no_polisi_clean} berhasil divalidasi.', 'success')
     except Exception as e:
         conn.rollback()
         flash(f'Gagal memvalidasi cek fisik: {str(e)}', 'error')
     finally:
         conn.close()
     return redirect(url_for('portal_loket'))
-
 # ==============================================================================
 # LAPORAN VALIDASI BERKAS (HARIAN / MINGGUAN / BULANAN)
 # ==============================================================================

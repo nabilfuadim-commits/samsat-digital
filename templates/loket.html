@@ -532,13 +532,14 @@
                     {% if status == "Lunas" and foto %}
                         {% if not ns.first %},{% endif %}
                         {% set ns.first = false %}
+                        {% set url_gambar = foto if foto.startswith("http") else url_for("static", filename="uploads/bukti/" ~ foto) %}
                         {
                             "no_transaksi": {{ (p.get("NO_TRANSAKSI") or "-")|string|tojson|forceescape }},
                             "nopol": {{ (p.get("NO_POLISI") or "-")|string|tojson|forceescape }},
                             "nama": {{ (p.get("NAMA_LENGKAP") or "-")|string|tojson|forceescape }},
                             "nik": {{ (p.get("NIK") or "-")|string|tojson|forceescape }},
                             "tanggal": {{ (p.get("TGL_TRANSAKSI") or "")|string|tojson|forceescape }},
-                            "foto_url": {{ url_for("static", filename="uploads/bukti/" ~ foto)|tojson|forceescape }},
+                            "foto_url": {{ url_gambar|tojson|forceescape }},
                             "nama_file": {{ foto|string|tojson|forceescape }}
                         }
                     {% endif %}
@@ -546,7 +547,7 @@
              ]'
              style="overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; padding-right: 4px;">
         </div>
-
+        
 <!-- Pop-up Zoom Foto (Saat gambar bukti diklik) -->
 <div id="modalZoomBukti" class="modal-backdrop" style="z-index: 1050;" onclick="tutupZoomBukti()">
     <div class="modal-box" style="max-width: 680px; text-align: center; padding: 18px;" onclick="event.stopPropagation()">

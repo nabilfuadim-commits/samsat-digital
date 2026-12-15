@@ -10,11 +10,9 @@ import urllib.request
 import math
 from urllib.parse import unquote
 from xml.sax.saxutils import escape as xml_escape
-from flask import render_template, request
 from urllib.error import URLError, HTTPError
 from functools import wraps
 from datetime import date, datetime, timedelta
-from werkzeug.utils import secure_filename
 from werkzeug.security import generate_password_hash, check_password_hash
 from flask import Flask, render_template, request, redirect, url_for, flash, session, send_file
 from dotenv import load_dotenv
@@ -29,15 +27,24 @@ from reportlab.platypus import (
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
+import cloudinary
+import cloudinary.uploader
 
 load_dotenv()
+
+cloudinary.config(
+    cloud_name=os.getenv('CLOUDINARY_CLOUD_NAME'),
+    api_key=os.getenv('CLOUDINARY_API_KEY'),
+    api_secret=os.getenv('CLOUDINARY_API_SECRET'),
+    secure=True
+)
 
 app = Flask(__name__)
 app.secret_key = os.getenv('SECRET_KEY', 'samsat_dev_fallback_key_ubah_di_env')
 app.config['MAX_CONTENT_LENGTH'] = 5 * 1024 * 1024  # Batas maksimal upload bukti bayar: 5 MB
 
-UPLOAD_FOLDER = os.path.join('static', 'uploads', 'bukti')
-os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+# UPLOAD_FOLDER = os.path.join('static', 'uploads', 'bukti')
+# os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'webp'}
 
 def allowed_file(filename):
@@ -1327,12 +1334,22 @@ def konfirmasi_bayar(no_transaksi):
         flash("Gagal validasi: Pilih file gambar bukti bayar (JPG, PNG, atau WEBP).", "error")
         return redirect(url_for('portal_loket'))
 
-    ext = file.filename.rsplit('.', 1)[1].lower()
     stamp = datetime.now().strftime('%Y%m%d%H%M%S')
     unik = uuid.uuid4().hex[:6].upper()
-    nama_file = secure_filename(f"BUKTI_{no_transaksi}_{stamp}_{unik}.{ext}")
-    file_path = os.path.join(UPLOAD_FOLDER, nama_file)
-    file.save(file_path)
+    public_id = f"BUKTI_{no_transaksi}_{stamp}_{unik}"
+
+    try:
+        # Upload langsung dari stream memori ke Cloudinary
+        hasil_upload = cloudinary.uploader.upload(
+            file,
+            folder="samsat_bukti_bayar",
+            public_id=public_id,
+            resource_type="image"
+        )
+        url_foto = hasil_upload.get('secure_url')
+    except Exception as e:
+        flash(f"Gagal mengunggah foto ke server penyimpanan: {str(e)}", "error")
+        return redirect(url_for('portal_loket'))
 
     conn = get_db_connection()
     try:
@@ -1346,25 +1363,22 @@ def konfirmasi_bayar(no_transaksi):
                     UPDATE pembayaran_dan_denda
                     SET STATUS_BAYAR = 'Lunas', TGL_TRANSAKSI = NOW(), BUKTI_FOTO = %s, ID_PETUGAS = %s
                     WHERE NO_TRANSAKSI = %s
-                """, (nama_file, id_petugas_login, no_transaksi))
+                """, (url_foto, id_petugas_login, no_transaksi))
             else:
                 cursor.execute("""
                     UPDATE pembayaran_dan_denda
                     SET STATUS_BAYAR = 'Lunas', TGL_TRANSAKSI = NOW(), BUKTI_FOTO = %s
                     WHERE NO_TRANSAKSI = %s
-                """, (nama_file, no_transaksi))
+                """, (url_foto, no_transaksi))
         conn.commit()
         flash(f"Transaksi #{no_transaksi} berhasil divalidasi LUNAS dengan foto bukti transaksi.", "success")
     except Exception as e:
         conn.rollback()
-        if os.path.exists(file_path):
-            os.remove(file_path)
-        flash(f"Gagal memvalidasi pembayaran: {str(e)}", "error")
+        flash(f"Gagal memvalidasi pembayaran di database: {str(e)}", "error")
     finally:
         conn.close()
 
     return redirect(url_for('portal_loket'))
-
 
 # ==============================================================================
 # 3. PORTAL ADMIN (DFD 1.1 Master Data & DFD 1.5 Pelaporan Rekapitulasi)

@@ -8,6 +8,7 @@ import re
 import feedparser
 import urllib.request
 import math
+from urllib.parse import unquote
 from xml.sax.saxutils import escape as xml_escape
 from flask import render_template, request
 from urllib.error import URLError, HTTPError
@@ -631,8 +632,9 @@ def portal_loket():
 @app.route('/loket/validasi-fisik/<path:no_polisi>', methods=['POST'])
 @role_required(['loket', 'admin'])
 def loket_validasi_fisik(no_polisi):
-    # Hapus semua spasi dan tanda '+' dari parameter URL untuk pencocokan
-    no_polisi_pencocokan = no_polisi.replace(' ', '').replace('+', '').upper()
+    # Ubah '%20' (termasuk jika ter-encode 2x) kembali menjadi spasi biasa
+    no_polisi_decoded = unquote(unquote(no_polisi)).strip()
+    no_polisi_pencocokan = no_polisi_decoded.replace(' ', '').replace('+', '').upper()
     
     conn = get_db_connection()
     try:
@@ -644,11 +646,11 @@ def loket_validasi_fisik(no_polisi):
             """, (date.today(), no_polisi_pencocokan))
             
             if cursor.rowcount == 0:
-                flash(f'Gagal: Nomor polisi "{no_polisi}" (cari: {no_polisi_pencocokan}) tidak ditemukan di database.', 'error')
+                flash(f'Gagal: Nomor polisi "{no_polisi_decoded}" tidak ditemukan di database.', 'error')
                 return redirect(url_for('portal_loket'))
                 
         conn.commit()
-        flash(f'Berkas cek fisik kendaraan {no_polisi} berhasil divalidasi.', 'success')
+        flash(f'Berkas cek fisik kendaraan {no_polisi_decoded} berhasil divalidasi.', 'success')
     except Exception as e:
         conn.rollback()
         flash(f'Gagal memvalidasi cek fisik: {str(e)}', 'error')

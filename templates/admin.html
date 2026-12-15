@@ -314,8 +314,9 @@
             </thead>
             <tbody>
                 {% for b in bukti_list %}
-                {% set is_pdf = b.BUKTI_FOTO.lower().endswith('.pdf') %}
-                {% set bukti_url = url_for('static', filename='uploads/bukti/' ~ b.BUKTI_FOTO) %}
+                {% set foto_bukti = b.BUKTI_FOTO or "" %}
+                {% set is_pdf = foto_bukti.lower().endswith('.pdf') %}
+                {% set bukti_url = foto_bukti if foto_bukti.startswith('http') else url_for('static', filename='uploads/bukti/' ~ foto_bukti) %}
                 {% set bukti_info = b.NO_TRANSAKSI ~ ' — ' ~ b.NO_POLISI ~ ' (' ~ b.NAMA_LENGKAP ~ ')' %}
                 <tr class="baris-bukti">
                     <td>

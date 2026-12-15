@@ -1322,9 +1322,10 @@ def tetapkan_pajak():
     return redirect(url_for('portal_loket'))
 
 # Proses 1.4.1 - 1.4.3: Input Pembayaran & Validasi Lunas dengan Foto Bukti
-@app.route('/loket/konfirmasi-bayar/<no_transaksi>', methods=['POST'])
+@app.route('/loket/konfirmasi-bayar/<path:no_transaksi>', methods=['POST'])
 @role_required(['loket', 'admin'])
 def konfirmasi_bayar(no_transaksi):
+    no_transaksi = unquote(unquote(no_transaksi)).strip()
     if 'bukti_foto' not in request.files:
         flash("Gagal validasi: Foto bukti transaksi wajib dilampirkan!", "error")
         return redirect(url_for('portal_loket'))

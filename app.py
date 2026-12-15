@@ -631,22 +631,24 @@ def portal_loket():
 @app.route('/loket/validasi-fisik/<path:no_polisi>', methods=['POST'])
 @role_required(['loket', 'admin'])
 def loket_validasi_fisik(no_polisi):
-    no_polisi_clean = no_polisi.strip()
+    # Hapus semua spasi dan tanda '+' dari parameter URL untuk pencocokan
+    no_polisi_pencocokan = no_polisi.replace(' ', '').replace('+', '').upper()
+    
     conn = get_db_connection()
     try:
         with conn.cursor() as cursor:
             cursor.execute("""
                 UPDATE kendaraan
                 SET STATUS_CEK_FISIK = 'Tervalidasi', TGL_VALIDASI = %s
-                WHERE TRIM(NO_POLISI) = %s
-            """, (date.today(), no_polisi_clean))
+                WHERE UPPER(REPLACE(NO_POLISI, ' ', '')) = %s
+            """, (date.today(), no_polisi_pencocokan))
             
             if cursor.rowcount == 0:
-                flash(f'Gagal: Nomor polisi "{no_polisi_clean}" tidak ditemukan di database.', 'error')
+                flash(f'Gagal: Nomor polisi "{no_polisi}" (cari: {no_polisi_pencocokan}) tidak ditemukan di database.', 'error')
                 return redirect(url_for('portal_loket'))
                 
         conn.commit()
-        flash(f'Berkas cek fisik kendaraan {no_polisi_clean} berhasil divalidasi.', 'success')
+        flash(f'Berkas cek fisik kendaraan {no_polisi} berhasil divalidasi.', 'success')
     except Exception as e:
         conn.rollback()
         flash(f'Gagal memvalidasi cek fisik: {str(e)}', 'error')

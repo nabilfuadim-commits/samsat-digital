@@ -64,7 +64,7 @@
     </div>
     <div class="bento-box bg-soft">
         <span class="box-label">Wajib Pajak Terdaftar</span>
-        <div class="box-number">{{ data|length }}</div>
+        <div class="box-number">{{ total_data }}</div>
         <span class="box-foot">Master data pemilik kendaraan</span>
     </div>
 </section>
@@ -421,6 +421,10 @@
             <span class="eyebrow">&bull; MASTER DATA</span>
             <h2>Daftar Wajib Pajak Terdaftar ({{ total_data }})</h2>
         </div>
+        <button type="button" class="btn btn-lime btn-sm" data-mode="tambah" data-anchor="master-wajib-pajak" onclick="bukaModalWajibPajak(this)">
+            <span>Tambah Wajib Pajak</span>
+            <span class="arrow-circle"><svg class="icon-tabler" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></span>
+        </button>
     </div>
 
     <!-- Bar Pencarian & Dropdown Sort By -->
@@ -464,9 +468,17 @@
                         <span style="color: var(--text-muted);">{{ wp.EMAIL }}</span>
                     </td>
                     <td>
-                        <a href="{{ url_for('portal_user', nik=wp.NIK) }}" class="btn btn-lime btn-sm">
-                            Lihat Tagihan <svg class="icon-tabler" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l14 0"/><path d="M13 18l6 -6"/><path d="M13 6l6 6"/></svg>
-                        </a>
+                        <div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center;">
+                            <a href="{{ url_for('portal_user', nik=wp.NIK) }}" class="btn btn-lime btn-sm">
+                                Lihat Tagihan <svg class="icon-tabler" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l14 0"/><path d="M13 18l6 -6"/><path d="M13 6l6 6"/></svg>
+                            </a>
+                            <button type="button" class="btn btn-dark btn-sm" data-mode="edit" data-nik="{{ wp.NIK }}" data-nama="{{ wp.NAMA_LENGKAP }}" data-alamat="{{ wp.ALAMAT }}" data-no-hp="{{ wp.NO_HP }}" data-email="{{ wp.EMAIL }}" data-anchor="master-wajib-pajak" onclick="bukaModalWajibPajak(this)">Ubah</button>
+                            <button type="button" class="btn btn-ghost btn-sm" data-mode="tambah" data-nik="{{ wp.NIK }}" onclick="bukaModalKendaraan(this)">+ Kendaraan</button>
+                            <form action="{{ url_for('admin_hapus_wajib_pajak', nik=wp.NIK) }}" method="POST" style="margin: 0;" onsubmit="return confirm('Hapus wajib pajak NIK {{ wp.NIK }}? Data yang sudah memiliki kendaraan tidak dapat dihapus.');">
+                                <input type="hidden" name="ANCHOR" value="master-wajib-pajak">
+                                <button type="submit" class="btn btn-red btn-sm">Hapus</button>
+                            </form>
+                        </div>
                     </td>
                 </tr>
                 {% else %}
@@ -475,7 +487,7 @@
                         {% if search %}
                             Tidak ada data Wajib Pajak yang cocok dengan pencarian "<strong>{{ search }}</strong>".
                         {% else %}
-                            Belum ada data Wajib Pajak di database.
+                            Belum ada data Wajib Pajak di database. Gunakan tombol Tambah Wajib Pajak untuk menambahkan data.
                         {% endif %}
                     </td>
                 </tr>
@@ -522,7 +534,7 @@
             <span class="eyebrow">&bull; PEMILIK KENDARAAN JAMAK</span>
             <h2>Wajib Pajak dengan Lebih dari Satu Kendaraan ({{ pemilik_jamak_list|length }})</h2>
         </div>
-        <p class="section-sub">Rekap pemilik yang memiliki lebih dari satu kendaraan, dikelompokkan per NIK (<code class="tag-code">GROUP BY</code> + <code class="tag-code">HAVING COUNT(*) &gt; 1</code>).</p>
+        <p class="section-sub">Rekap pemilik yang memiliki lebih dari satu kendaraan, dikelompokkan per NIK (<code class="tag-code">GROUP BY</code> + <code class="tag-code">HAVING COUNT(*) &gt; 1</code>). Kendaraan pada daftar ini dapat ditambah, diubah, atau dihapus per unit.</p>
     </div>
 
     <div class="table-wrapper">
@@ -542,17 +554,38 @@
                     <td><span class="tag-code">{{ pj.NIK }}</span></td>
                     <td><strong>{{ pj.NAMA_LENGKAP }}</strong></td>
                     <td><span class="pill pill-amber">{{ pj.jumlah_kendaraan }} Unit</span></td>
-                    <td style="font-size: 12.5px;">{{ pj.daftar_nopol }}</td>
+                    <td style="font-size: 12.5px;">
+                        {% for k in kendaraan_jamak_list if k.NIK == pj.NIK %}
+                        <div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 5px 0; {% if not loop.last %}border-bottom: 1px solid var(--border-light);{% endif %}">
+                            <span><strong>{{ k.NO_POLISI }}</strong><br><span style="color: var(--text-muted);">{{ k.MERK_TIPE }} ({{ k.TAHUN_PEMBUATAN }})</span></span>
+                            {% if k.STATUS_CEK_FISIK == 'Tervalidasi' %}
+                                <span class="pill pill-green">{{ k.STATUS_CEK_FISIK }}</span>
+                            {% else %}
+                                <span class="pill pill-amber">{{ k.STATUS_CEK_FISIK or 'Menunggu Validasi' }}</span>
+                            {% endif %}
+                            <button type="button" class="btn btn-dark btn-sm" data-mode="edit" data-nopol="{{ k.NO_POLISI }}" data-kode-jenis="{{ k.KODE_JENIS }}" data-nik="{{ k.NIK }}" data-no-rangka="{{ k.NO_RANGKA }}" data-no-mesin="{{ k.NO_MESIN }}" data-merk-tipe="{{ k.MERK_TIPE }}" data-tahun-pembuatan="{{ k.TAHUN_PEMBUATAN }}" data-masa-berlaku-stnk="{{ k.MASA_BERLAKU_STNK or '' }}" data-status="{{ k.STATUS_CEK_FISIK or 'Menunggu Validasi' }}" onclick="bukaModalKendaraan(this)">Ubah</button>
+                            <form action="{{ url_for('admin_hapus_kendaraan', no_polisi=k.NO_POLISI) }}" method="POST" style="margin: 0;" onsubmit="return confirm('Hapus kendaraan {{ k.NO_POLISI }}? Kendaraan yang sudah memiliki riwayat penetapan pajak tidak dapat dihapus.');">
+                                <button type="submit" class="btn btn-red btn-sm">Hapus</button>
+                            </form>
+                        </div>
+                        {% else %}
+                        <span style="color: var(--text-muted);">{{ pj.daftar_nopol }}</span>
+                        {% endfor %}
+                    </td>
                     <td>
-                        <a href="{{ url_for('portal_user', nik=pj.NIK) }}" class="btn btn-lime btn-sm">
-                            Lihat Tagihan <svg class="icon-tabler" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l14 0"/><path d="M13 18l6 -6"/><path d="M13 6l6 6"/></svg>
-                        </a>
+                        <div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center;">
+                            <a href="{{ url_for('portal_user', nik=pj.NIK) }}" class="btn btn-lime btn-sm">
+                                Lihat Tagihan <svg class="icon-tabler" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l14 0"/><path d="M13 18l6 -6"/><path d="M13 6l6 6"/></svg>
+                            </a>
+                            <button type="button" class="btn btn-dark btn-sm" data-mode="tambah" data-nik="{{ pj.NIK }}" onclick="bukaModalKendaraan(this)">+ Kendaraan</button>
+                            <button type="button" class="btn btn-ghost btn-sm" data-mode="edit" data-nik="{{ pj.NIK }}" data-nama="{{ pj.NAMA_LENGKAP }}" data-alamat="{{ pj.ALAMAT }}" data-no-hp="{{ pj.NO_HP }}" data-email="{{ pj.EMAIL }}" data-anchor="pemilik-jamak" onclick="bukaModalWajibPajak(this)">Ubah Pemilik</button>
+                        </div>
                     </td>
                 </tr>
                 {% else %}
                 <tr class="empty-row">
                     <td colspan="5" style="text-align: center; color: var(--text-muted);">
-                        Tidak ada pemilik yang memiliki lebih dari satu kendaraan.
+                        Tidak ada pemilik yang memiliki lebih dari satu kendaraan. Pemilik akan muncul di sini setelah ditambahkan kendaraan kedua melalui tombol + Kendaraan pada Daftar Wajib Pajak Terdaftar.
                     </td>
                 </tr>
                 {% endfor %}
@@ -560,6 +593,118 @@
         </table>
     </div>
 </section>
+
+<!-- MODAL TAMBAH / UBAH WAJIB PAJAK -->
+<div id="modalWajibPajak" class="modal-backdrop" onclick="if(event.target === this) tutupModalWajibPajak()">
+    <div class="modal-box" style="max-width: 640px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+            <span class="eyebrow" style="margin-bottom: 0;">&bull; MASTER DATA WAJIB PAJAK</span>
+            <button type="button" onclick="tutupModalWajibPajak()" class="btn btn-ghost btn-sm">Tutup</button>
+        </div>
+        <h3 id="judulModalWajibPajak" style="font-size: 22px; margin-bottom: 16px;">Tambah Wajib Pajak</h3>
+
+        <form id="formWajibPajak" action="{{ url_for('admin_tambah_wajib_pajak') }}" method="POST">
+            <input type="hidden" id="anchorWajibPajak" name="ANCHOR" value="master-wajib-pajak">
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="wpNik">NIK *</label>
+                    <input type="text" id="wpNik" name="NIK" maxlength="16" inputmode="numeric" required placeholder="16 digit NIK">
+                </div>
+                <div class="form-group">
+                    <label for="wpNama">Nama Lengkap *</label>
+                    <input type="text" id="wpNama" name="NAMA_LENGKAP" required placeholder="Nama sesuai KTP">
+                </div>
+                <div class="form-group full-width">
+                    <label for="wpAlamat">Alamat *</label>
+                    <input type="text" id="wpAlamat" name="ALAMAT" required placeholder="Jl. ..., Kota">
+                </div>
+                <div class="form-group">
+                    <label for="wpNoHp">Nomor HP *</label>
+                    <input type="text" id="wpNoHp" name="NO_HP" required placeholder="08xxxxxxxxxx">
+                </div>
+                <div class="form-group">
+                    <label for="wpEmail">Email *</label>
+                    <input type="email" id="wpEmail" name="EMAIL" required placeholder="nama@email.com">
+                </div>
+            </div>
+            <p id="catatanNikWajibPajak" style="display: none; font-size: 12px; color: var(--text-muted); margin-top: 10px;">NIK tidak dapat diubah karena tertaut ke data kendaraan pemilik.</p>
+            <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px;">
+                <button type="button" onclick="tutupModalWajibPajak()" class="btn btn-ghost">Batal</button>
+                <button type="submit" class="btn btn-lime">Simpan Wajib Pajak</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL TAMBAH / UBAH KENDARAAN PEMILIK JAMAK -->
+<div id="modalKendaraan" class="modal-backdrop" onclick="if(event.target === this) tutupModalKendaraan()">
+    <div class="modal-box" style="max-width: 680px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+            <span class="eyebrow" style="margin-bottom: 0;">&bull; KENDARAAN PEMILIK</span>
+            <button type="button" onclick="tutupModalKendaraan()" class="btn btn-ghost btn-sm">Tutup</button>
+        </div>
+        <h3 id="judulModalKendaraan" style="font-size: 22px; margin-bottom: 16px;">Tambah Kendaraan</h3>
+
+        <form id="formKendaraan" action="{{ url_for('admin_tambah_kendaraan') }}" method="POST">
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="kdNopol">Nomor Polisi *</label>
+                    <input type="text" id="kdNopol" name="NO_POLISI" maxlength="15" required placeholder="L 1234 AB">
+                </div>
+                <div class="form-group">
+                    <label for="kdJenis">Jenis Kendaraan *</label>
+                    <select id="kdJenis" name="KODE_JENIS" required>
+                        <option value="">— Pilih jenis —</option>
+                        {% for j in jenis_kendaraan_list %}
+                        <option value="{{ j.KODE_JENIS }}">{{ j.KODE_JENIS }} - {{ j.NAMA_JENIS or j.JENIS_KENDARAAN or '' }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group full-width">
+                    <label for="kdNik">Pemilik (Wajib Pajak) *</label>
+                    <select id="kdNik" name="NIK" required>
+                        <option value="">— Pilih pemilik —</option>
+                        {% for w in wp_semua_list %}
+                        <option value="{{ w.NIK }}">{{ w.NAMA_LENGKAP }} ({{ w.NIK }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="kdRangka">Nomor Rangka *</label>
+                    <input type="text" id="kdRangka" name="NO_RANGKA" maxlength="30" required placeholder="Nomor rangka / VIN">
+                </div>
+                <div class="form-group">
+                    <label for="kdMesin">Nomor Mesin *</label>
+                    <input type="text" id="kdMesin" name="NO_MESIN" maxlength="30" required placeholder="Nomor mesin">
+                </div>
+                <div class="form-group">
+                    <label for="kdMerk">Merk / Tipe *</label>
+                    <input type="text" id="kdMerk" name="MERK_TIPE" required placeholder="Contoh: Honda Vario 160">
+                </div>
+                <div class="form-group">
+                    <label for="kdTahun">Tanggal / Tahun Pembuatan *</label>
+                    <input type="date" id="kdTahun" name="TAHUN_PEMBUATAN" required>
+                </div>
+                <div class="form-group">
+                    <label for="kdMasa">Masa Berlaku STNK</label>
+                    <input type="date" id="kdMasa" name="MASA_BERLAKU_STNK">
+                </div>
+                <div class="form-group">
+                    <label for="kdStatus">Status Cek Fisik *</label>
+                    <select id="kdStatus" name="STATUS_CEK_FISIK" required>
+                        <option value="Menunggu Validasi">Menunggu Validasi</option>
+                        <option value="Tervalidasi">Tervalidasi</option>
+                    </select>
+                </div>
+            </div>
+            <p id="catatanNopolKendaraan" style="display: none; font-size: 12px; color: var(--text-muted); margin-top: 10px;">Nomor polisi tidak dapat diubah karena tertaut ke penetapan pajak kendaraan ini.</p>
+            <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px;">
+                <button type="button" onclick="tutupModalKendaraan()" class="btn btn-ghost">Batal</button>
+                <button type="submit" class="btn btn-lime">Simpan Kendaraan</button>
+            </div>
+        </form>
+    </div>
+</div>
 
 <script>
     // 1. Fungsi Form Role Loket
@@ -614,6 +759,59 @@
     }
     function tutupZoomBuktiAdmin() {
         document.getElementById('modalBuktiAdmin').classList.remove('aktif');
+    }
+
+    // 6. Modal CRUD Wajib Pajak (tambah & ubah dalam satu form)
+    function bukaModalWajibPajak(el) {
+        const isEdit = el.dataset.mode === 'edit';
+        const form = document.getElementById('formWajibPajak');
+        form.action = isEdit
+            ? "/admin/wajib-pajak/" + encodeURIComponent(el.dataset.nik || "") + "/ubah"
+            : "{{ url_for('admin_tambah_wajib_pajak') }}";
+        document.getElementById('judulModalWajibPajak').textContent = isEdit ? 'Ubah Wajib Pajak' : 'Tambah Wajib Pajak';
+        const nikInput = document.getElementById('wpNik');
+        form.reset();
+        nikInput.readOnly = isEdit;
+        document.getElementById('catatanNikWajibPajak').style.display = isEdit ? 'block' : 'none';
+        nikInput.value = el.dataset.nik || '';
+        document.getElementById('wpNama').value = el.dataset.nama || '';
+        document.getElementById('wpAlamat').value = el.dataset.alamat || '';
+        document.getElementById('wpNoHp').value = el.dataset.noHp || '';
+        document.getElementById('wpEmail').value = el.dataset.email || '';
+        document.getElementById('anchorWajibPajak').value = el.dataset.anchor || 'master-wajib-pajak';
+        document.getElementById('modalWajibPajak').classList.add('aktif');
+        setTimeout(() => (isEdit ? document.getElementById('wpNama') : nikInput).focus(), 100);
+    }
+    function tutupModalWajibPajak() {
+        document.getElementById('modalWajibPajak').classList.remove('aktif');
+    }
+
+    // 7. Modal CRUD Kendaraan pemilik jamak (tambah & ubah dalam satu form)
+    function bukaModalKendaraan(el) {
+        const isEdit = el.dataset.mode === 'edit';
+        const form = document.getElementById('formKendaraan');
+        form.action = isEdit
+            ? "/admin/kendaraan/" + encodeURIComponent(el.dataset.nopol || "") + "/ubah"
+            : "{{ url_for('admin_tambah_kendaraan') }}";
+        document.getElementById('judulModalKendaraan').textContent = isEdit ? 'Ubah Kendaraan' : 'Tambah Kendaraan';
+        form.reset();
+        const nopolInput = document.getElementById('kdNopol');
+        nopolInput.readOnly = isEdit;
+        document.getElementById('catatanNopolKendaraan').style.display = isEdit ? 'block' : 'none';
+        nopolInput.value = el.dataset.nopol || '';
+        document.getElementById('kdJenis').value = el.dataset.kodeJenis || '';
+        document.getElementById('kdNik').value = el.dataset.nik || '';
+        document.getElementById('kdRangka').value = el.dataset.noRangka || '';
+        document.getElementById('kdMesin').value = el.dataset.noMesin || '';
+        document.getElementById('kdMerk').value = el.dataset.merkTipe || '';
+        document.getElementById('kdTahun').value = el.dataset.tahunPembuatan || '';
+        document.getElementById('kdMasa').value = el.dataset.masaBerlakuStnk || '';
+        document.getElementById('kdStatus').value = el.dataset.status || 'Menunggu Validasi';
+        document.getElementById('modalKendaraan').classList.add('aktif');
+        setTimeout(() => nopolInput.focus(), 100);
+    }
+    function tutupModalKendaraan() {
+        document.getElementById('modalKendaraan').classList.remove('aktif');
     }
 
     // 5. Debounce pencarian bukti transfer

@@ -1449,7 +1449,8 @@ def portal_admin():
             # Disesuaikan kondisi data saat ini (maks. 2 kendaraan/pemilik),
             # sehingga > 1 dipakai agar pemilik berkendaraan jamak tetap terbaca.
             cursor.execute("""
-                SELECT w.NIK, w.NAMA_LENGKAP, COUNT(*) AS jumlah_kendaraan,
+                SELECT w.NIK, w.NAMA_LENGKAP, w.ALAMAT, w.NO_HP, w.EMAIL,
+                       COUNT(*) AS jumlah_kendaraan,
                        GROUP_CONCAT(k.NO_POLISI ORDER BY k.NO_POLISI SEPARATOR ', ') AS daftar_nopol
                 FROM wajib_pajak w
                 JOIN kendaraan k ON k.NIK = w.NIK
@@ -1458,6 +1459,27 @@ def portal_admin():
                 ORDER BY jumlah_kendaraan DESC, w.NAMA_LENGKAP ASC
             """)
             pemilik_jamak_list = cursor.fetchall()
+
+            # Rincian kendaraan milik pemilik jamak (untuk CRUD kendaraan per pemilik)
+            cursor.execute("""
+                SELECT k.*, w.NAMA_LENGKAP
+                FROM kendaraan k
+                JOIN wajib_pajak w ON k.NIK = w.NIK
+                WHERE k.NIK IN (
+                    SELECT NIK FROM kendaraan GROUP BY NIK HAVING COUNT(*) > 1
+                )
+                ORDER BY w.NAMA_LENGKAP ASC, k.NO_POLISI ASC
+            """)
+            kendaraan_jamak_list = cursor.fetchall()
+
+            # Master jenis kendaraan & seluruh wajib pajak (dropdown form kendaraan)
+            cursor.execute("SELECT * FROM jenis_kendaraan ORDER BY KODE_JENIS ASC")
+            jenis_kendaraan_list = cursor.fetchall()
+
+            cursor.execute("""
+                SELECT NIK, NAMA_LENGKAP FROM wajib_pajak ORDER BY NAMA_LENGKAP ASC
+            """)
+            wp_semua_list = cursor.fetchall()
 
             # Query rekap pendapatan (tetap seperti aslinya)
             cursor.execute("""
@@ -1539,6 +1561,9 @@ def portal_admin():
         'admin.html',
         data=wajib_pajak,
         pemilik_jamak_list=pemilik_jamak_list,
+        kendaraan_jamak_list=kendaraan_jamak_list,
+        jenis_kendaraan_list=jenis_kendaraan_list,
+        wp_semua_list=wp_semua_list,
         petugas_list=petugas_list,
         petugas_loket_obj=petugas_loket_obj,
         petugas_admin_obj=petugas_admin_obj,
@@ -1556,6 +1581,345 @@ def portal_admin():
         search=search,
         sort=sort
     )
+# ==============================================================================
+# CRUD ADMIN: WAJIB PAJAK & KENDARAAN PEMILIK JAMAK
+# ==============================================================================
+STATUS_KENDARAAN_VALID = ('Menunggu Validasi', 'Tervalidasi')
+
+
+def _redirect_admin(anchor):
+    if anchor not in ('master-wajib-pajak', 'pemilik-jamak'):
+        anchor = 'master-wajib-pajak'
+    return redirect(url_for('portal_admin') + f'#{anchor}')
+
+
+def _parse_tanggal_kendaraan(nilai):
+    """Terima tanggal YYYY-MM-DD (input date) atau tahun YYYY; selain itu None."""
+    nilai = (nilai or '').strip()
+    if not nilai:
+        return None
+    if re.fullmatch(r'\d{4}', nilai):
+        return date(int(nilai), 1, 1)
+    return datetime.strptime(nilai, '%Y-%m-%d').date()
+
+
+def _validasi_wajib_pajak(nik, nama, alamat, no_hp, email, buat_baru=False):
+    if buat_baru and (not nik.isdigit() or len(nik) != 16):
+        return "NIK wajib berisi tepat 16 digit angka."
+    if not nama:
+        return "Nama lengkap wajib diisi."
+    if not alamat:
+        return "Alamat wajib diisi."
+    if not re.fullmatch(r'[0-9+\-\s]{9,20}', no_hp or ''):
+        return "Nomor HP wajib berisi 9-20 karakter angka (boleh diawali +)."
+    if not re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', email or ''):
+        return "Alamat email tidak valid."
+    return ''
+
+
+def _ambil_form_wajib_pajak():
+    return (
+        request.form.get('NIK', '').strip(),
+        request.form.get('NAMA_LENGKAP', '').strip(),
+        request.form.get('ALAMAT', '').strip(),
+        request.form.get('NO_HP', '').strip(),
+        request.form.get('EMAIL', '').strip(),
+    )
+
+
+def _ambil_form_kendaraan():
+    return {
+        'no_polisi': request.form.get('NO_POLISI', '').strip().upper(),
+        'kode_jenis': request.form.get('KODE_JENIS', '').strip(),
+        'nik': request.form.get('NIK', '').strip(),
+        'no_rangka': request.form.get('NO_RANGKA', '').strip().upper(),
+        'no_mesin': request.form.get('NO_MESIN', '').strip().upper(),
+        'merk_tipe': request.form.get('MERK_TIPE', '').strip(),
+        'tahun_pembuatan': request.form.get('TAHUN_PEMBUATAN', '').strip(),
+        'masa_berlaku_stnk': request.form.get('MASA_BERLAKU_STNK', '').strip(),
+        'status': request.form.get('STATUS_CEK_FISIK', '').strip() or 'Menunggu Validasi',
+    }
+
+
+def _validasi_kendaraan(data):
+    if not data['no_polisi']:
+        return "Nomor polisi wajib diisi."
+    if not data['kode_jenis']:
+        return "Jenis kendaraan wajib dipilih."
+    if not data['nik']:
+        return "Pemilik (NIK) wajib dipilih."
+    if not data['no_rangka']:
+        return "Nomor rangka wajib diisi."
+    if not data['no_mesin']:
+        return "Nomor mesin wajib diisi."
+    if not data['merk_tipe']:
+        return "Merk / tipe kendaraan wajib diisi."
+    if not data['tahun_pembuatan']:
+        return "Tanggal / tahun pembuatan wajib diisi."
+    if data['status'] not in STATUS_KENDARAAN_VALID:
+        return "Status cek fisik tidak valid."
+    try:
+        _parse_tanggal_kendaraan(data['tahun_pembuatan'])
+        if data['masa_berlaku_stnk']:
+            _parse_tanggal_kendaraan(data['masa_berlaku_stnk'])
+    except ValueError:
+        return "Format tanggal tidak valid (gunakan isian tanggal yang tersedia)."
+    return ''
+
+
+def _cari_kendaraan(cursor, no_polisi):
+    pencocokan = unquote(unquote(no_polisi)).strip().replace(' ', '').replace('+', '').upper()
+    cursor.execute("""
+        SELECT * FROM kendaraan
+        WHERE UPPER(REPLACE(NO_POLISI, ' ', '')) = %s
+    """, (pencocokan,))
+    return cursor.fetchone()
+
+
+@app.route('/admin/wajib-pajak/tambah', methods=['POST'])
+@role_required(['admin'])
+def admin_tambah_wajib_pajak():
+    nik, nama, alamat, no_hp, email = _ambil_form_wajib_pajak()
+    anchor = request.form.get('ANCHOR', '').strip()
+    error = _validasi_wajib_pajak(nik, nama, alamat, no_hp, email, buat_baru=True)
+    if error:
+        flash(error, 'error')
+        return _redirect_admin(anchor)
+
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT NIK FROM wajib_pajak WHERE NIK = %s", (nik,))
+            if cursor.fetchone():
+                flash(f"NIK {nik} sudah terdaftar. Gunakan Ubah untuk memperbarui data tersebut.", 'error')
+                return _redirect_admin(anchor)
+            cursor.execute("""
+                INSERT INTO wajib_pajak (NIK, NAMA_LENGKAP, ALAMAT, NO_HP, EMAIL)
+                VALUES (%s, %s, %s, %s, %s)
+            """, (nik, nama, alamat, no_hp, email))
+        conn.commit()
+        flash(f"Wajib pajak {nama} (NIK {nik}) berhasil ditambahkan.", 'success')
+    except Exception as e:
+        conn.rollback()
+        flash(f"Gagal menambahkan wajib pajak: {str(e)}", 'error')
+    finally:
+        conn.close()
+    return _redirect_admin(anchor)
+
+
+@app.route('/admin/wajib-pajak/<nik>/ubah', methods=['POST'])
+@role_required(['admin'])
+def admin_ubah_wajib_pajak(nik):
+    # NIK adalah kunci utama yang tertaut ke kendaraan, jadi tidak diubah;
+    # yang diperbarui adalah nama, alamat, dan kontak pemilik.
+    _, nama, alamat, no_hp, email = _ambil_form_wajib_pajak()
+    anchor = request.form.get('ANCHOR', '').strip()
+    error = _validasi_wajib_pajak(nik, nama, alamat, no_hp, email)
+    if error:
+        flash(error, 'error')
+        return _redirect_admin(anchor)
+
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT NIK FROM wajib_pajak WHERE NIK = %s", (nik,))
+            if not cursor.fetchone():
+                flash(f"Wajib pajak dengan NIK {nik} tidak ditemukan.", 'error')
+                return _redirect_admin(anchor)
+            cursor.execute("""
+                UPDATE wajib_pajak
+                SET NAMA_LENGKAP = %s, ALAMAT = %s, NO_HP = %s, EMAIL = %s
+                WHERE NIK = %s
+            """, (nama, alamat, no_hp, email, nik))
+        conn.commit()
+        flash(f"Data wajib pajak {nama} (NIK {nik}) berhasil diperbarui.", 'success')
+    except Exception as e:
+        conn.rollback()
+        flash(f"Gagal memperbarui wajib pajak: {str(e)}", 'error')
+    finally:
+        conn.close()
+    return _redirect_admin(anchor)
+
+
+@app.route('/admin/wajib-pajak/<nik>/hapus', methods=['POST'])
+@role_required(['admin'])
+def admin_hapus_wajib_pajak(nik):
+    anchor = request.form.get('ANCHOR', '').strip() or 'master-wajib-pajak'
+
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT NIK, NAMA_LENGKAP FROM wajib_pajak WHERE NIK = %s", (nik,))
+            wp = cursor.fetchone()
+            if not wp:
+                flash(f"Wajib pajak dengan NIK {nik} tidak ditemukan.", 'error')
+                return _redirect_admin(anchor)
+
+            cursor.execute("SELECT COUNT(*) AS total FROM kendaraan WHERE NIK = %s", (nik,))
+            jumlah_kendaraan = int(cursor.fetchone()['total'] or 0)
+            if jumlah_kendaraan > 0:
+                flash(
+                    f"Wajib pajak {wp['NAMA_LENGKAP']} tidak dapat dihapus karena masih "
+                    f"memiliki {jumlah_kendaraan} kendaraan. Hapus atau pindahkan "
+                    f"kendaraan tersebut terlebih dahulu.",
+                    'error'
+                )
+                return _redirect_admin(anchor)
+
+            cursor.execute("DELETE FROM wajib_pajak WHERE NIK = %s", (nik,))
+        conn.commit()
+        flash(f"Wajib pajak {wp['NAMA_LENGKAP']} (NIK {nik}) berhasil dihapus.", 'success')
+    except Exception as e:
+        conn.rollback()
+        flash(f"Gagal menghapus wajib pajak: {str(e)}", 'error')
+    finally:
+        conn.close()
+    return _redirect_admin(anchor)
+
+
+@app.route('/admin/kendaraan/tambah', methods=['POST'])
+@role_required(['admin'])
+def admin_tambah_kendaraan():
+    data = _ambil_form_kendaraan()
+    error = _validasi_kendaraan(data)
+    if error:
+        flash(error, 'error')
+        return _redirect_admin('pemilik-jamak')
+
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT NIK FROM wajib_pajak WHERE NIK = %s", (data['nik'],))
+            pemilik = cursor.fetchone()
+            if not pemilik:
+                flash("Pemilik (NIK) yang dipilih tidak ditemukan di database.", 'error')
+                return _redirect_admin('pemilik-jamak')
+
+            cursor.execute("SELECT KODE_JENIS FROM jenis_kendaraan WHERE KODE_JENIS = %s", (data['kode_jenis'],))
+            if not cursor.fetchone():
+                flash("Jenis kendaraan yang dipilih tidak ditemukan di database.", 'error')
+                return _redirect_admin('pemilik-jamak')
+
+            if _cari_kendaraan(cursor, data['no_polisi']):
+                flash(f"Kendaraan dengan nomor polisi {data['no_polisi']} sudah terdaftar.", 'error')
+                return _redirect_admin('pemilik-jamak')
+
+            cursor.execute("""
+                INSERT INTO kendaraan (
+                    NO_POLISI, KODE_JENIS, NIK, NO_RANGKA, NO_MESIN, MERK_TIPE,
+                    TAHUN_PEMBUATAN, MASA_BERLAKU_STNK, STATUS_CEK_FISIK, TGL_VALIDASI
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """, (
+                data['no_polisi'], data['kode_jenis'], data['nik'],
+                data['no_rangka'], data['no_mesin'], data['merk_tipe'],
+                _parse_tanggal_kendaraan(data['tahun_pembuatan']),
+                _parse_tanggal_kendaraan(data['masa_berlaku_stnk']),
+                data['status'],
+                date.today() if data['status'] == 'Tervalidasi' else None,
+            ))
+        conn.commit()
+        flash(f"Kendaraan {data['no_polisi']} berhasil ditambahkan untuk pemilik NIK {data['nik']}.", 'success')
+    except Exception as e:
+        conn.rollback()
+        flash(f"Gagal menambahkan kendaraan: {str(e)}", 'error')
+    finally:
+        conn.close()
+    return _redirect_admin('pemilik-jamak')
+
+
+@app.route('/admin/kendaraan/<path:no_polisi>/ubah', methods=['POST'])
+@role_required(['admin'])
+def admin_ubah_kendaraan(no_polisi):
+    data = _ambil_form_kendaraan()
+    # NO_POLISI adalah kunci utama yang tertaut ke penetapan pajak, jadi
+    # nilainya dikunci dari baris yang sedang diubah, bukan dari form.
+    data['no_polisi'] = unquote(unquote(no_polisi)).strip().upper()
+    error = _validasi_kendaraan(data)
+    if error:
+        flash(error, 'error')
+        return _redirect_admin('pemilik-jamak')
+
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            kendaraan = _cari_kendaraan(cursor, data['no_polisi'])
+            if not kendaraan:
+                flash(f"Kendaraan {data['no_polisi']} tidak ditemukan di database.", 'error')
+                return _redirect_admin('pemilik-jamak')
+
+            cursor.execute("SELECT NIK FROM wajib_pajak WHERE NIK = %s", (data['nik'],))
+            if not cursor.fetchone():
+                flash("Pemilik (NIK) yang dipilih tidak ditemukan di database.", 'error')
+                return _redirect_admin('pemilik-jamak')
+
+            cursor.execute("SELECT KODE_JENIS FROM jenis_kendaraan WHERE KODE_JENIS = %s", (data['kode_jenis'],))
+            if not cursor.fetchone():
+                flash("Jenis kendaraan yang dipilih tidak ditemukan di database.", 'error')
+                return _redirect_admin('pemilik-jamak')
+
+            tgl_validasi = kendaraan.get('TGL_VALIDASI')
+            if data['status'] == 'Tervalidasi' and kendaraan.get('STATUS_CEK_FISIK') != 'Tervalidasi':
+                tgl_validasi = date.today()
+            elif data['status'] != 'Tervalidasi':
+                tgl_validasi = None
+
+            cursor.execute("""
+                UPDATE kendaraan
+                SET KODE_JENIS = %s, NIK = %s, NO_RANGKA = %s, NO_MESIN = %s,
+                    MERK_TIPE = %s, TAHUN_PEMBUATAN = %s, MASA_BERLAKU_STNK = %s,
+                    STATUS_CEK_FISIK = %s, TGL_VALIDASI = %s
+                WHERE NO_POLISI = %s
+            """, (
+                data['kode_jenis'], data['nik'], data['no_rangka'], data['no_mesin'],
+                data['merk_tipe'], _parse_tanggal_kendaraan(data['tahun_pembuatan']),
+                _parse_tanggal_kendaraan(data['masa_berlaku_stnk']),
+                data['status'], tgl_validasi, kendaraan['NO_POLISI'],
+            ))
+        conn.commit()
+        flash(f"Kendaraan {kendaraan['NO_POLISI']} berhasil diperbarui.", 'success')
+    except Exception as e:
+        conn.rollback()
+        flash(f"Gagal memperbarui kendaraan: {str(e)}", 'error')
+    finally:
+        conn.close()
+    return _redirect_admin('pemilik-jamak')
+
+
+@app.route('/admin/kendaraan/<path:no_polisi>/hapus', methods=['POST'])
+@role_required(['admin'])
+def admin_hapus_kendaraan(no_polisi):
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            kendaraan = _cari_kendaraan(cursor, no_polisi)
+            if not kendaraan:
+                flash(f"Kendaraan {no_polisi} tidak ditemukan di database.", 'error')
+                return _redirect_admin('pemilik-jamak')
+
+            cursor.execute("""
+                SELECT COUNT(*) AS total FROM penetapan_pajak_tahunan
+                WHERE NO_POLISI = %s
+            """, (kendaraan['NO_POLISI'],))
+            jumlah_penetapan = int(cursor.fetchone()['total'] or 0)
+            if jumlah_penetapan > 0:
+                flash(
+                    f"Kendaraan {kendaraan['NO_POLISI']} tidak dapat dihapus karena "
+                    f"sudah memiliki {jumlah_penetapan} riwayat penetapan pajak.",
+                    'error'
+                )
+                return _redirect_admin('pemilik-jamak')
+
+            cursor.execute("DELETE FROM kendaraan WHERE NO_POLISI = %s", (kendaraan['NO_POLISI'],))
+        conn.commit()
+        flash(f"Kendaraan {kendaraan['NO_POLISI']} berhasil dihapus.", 'success')
+    except Exception as e:
+        conn.rollback()
+        flash(f"Gagal menghapus kendaraan: {str(e)}", 'error')
+    finally:
+        conn.close()
+    return _redirect_admin('pemilik-jamak')
+
+
 @app.route('/admin/tambah-akun', methods=['POST'])
 @role_required(['admin'])
 def admin_tambah_akun():

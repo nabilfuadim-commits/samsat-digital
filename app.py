@@ -444,7 +444,9 @@ def user_daftar_kendaraan():
 
     return redirect(url_for('portal_user', nik=nik))
 
-# Proses Output 1.4: Cetak Bukti Bayar Lunas (e-TBPKP / Struk PDF)
+# Proses Output 1.4: Cetak e-TBPKP / Struk PDF. Dapat dicetak wajib pajak
+# kapan saja selama penetapannya ada — sudah lunas maupun belum lunas —
+# karena status pembayaran selalu tercantum jelas di dalam dokumen.
 @app.route('/user/cetak-bukti/<no_transaksi>')
 def cetak_bukti_bayar(no_transaksi):
     conn = get_db_connection()
@@ -471,8 +473,8 @@ def cetak_bukti_bayar(no_transaksi):
     finally:
         conn.close()
 
-    if not bukti or bukti['STATUS_BAYAR'] != 'Lunas':
-        flash('Bukti bayar tidak ditemukan atau transaksi belum berstatus Lunas.', 'error')
+    if not bukti:
+        flash('Bukti bayar tidak ditemukan di database.', 'error')
         return redirect(url_for('portal_user'))
 
     return render_template('cetak_bukti.html', b=bukti)

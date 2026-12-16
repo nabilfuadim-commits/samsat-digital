@@ -183,12 +183,13 @@
                         </td>
                         <td>
                             {% if t.STATUS_BAYAR == 'Lunas' %}
-                                <a href="{{ url_for('cetak_bukti_bayar', no_transaksi=t.NO_TRANSAKSI) }}" target="_blank" class="btn btn-dark btn-sm">
+                                <a href="{{ url_for('cetak_bukti_bayar', no_transaksi=t.NO_TRANSAKSI) }}" target="_blank" class="btn btn-dark btn-aksi">
                                     Cetak e-TBPKP
                                 </a>
                             {% else %}
-                                <button type="button"
-        class="btn btn-red btn-sm btn-arrow-dynamic"
+                                <div class="grup-aksi">
+                                    <button type="button"
+        class="btn btn-red btn-aksi btn-arrow-dynamic"
         data-nopol="{{ t.NO_POLISI }}"
         data-tahun="{{ t.TAHUN_PAJAK }}"
         data-kode="{{ t.KODE_BAYAR }}"
@@ -203,7 +204,10 @@
         <path d="M13 6l6 6"/>
     </svg>
 </button>
-
+                                    <a href="{{ url_for('cetak_bukti_bayar', no_transaksi=t.NO_TRANSAKSI) }}" target="_blank" class="btn btn-dark btn-aksi">
+                                        Cetak e-TBPKP
+                                    </a>
+                                </div>
                             {% endif %}
                         </td>
                     </tr>
@@ -578,10 +582,6 @@
                 <label for="bayarBuktiFoto">Bukti Transfer (JPG/PNG/WEBP, maks. 5 MB)</label>
                 <input type="file" id="bayarBuktiFoto" name="bukti_foto" accept=".png,.jpg,.jpeg,.webp">
             </div>
-            <p style="font-size: 12px; color: var(--text-muted); line-height: 1.5; margin-bottom: 14px;">
-                Setelah pembayaran lunas, bukti bayar (e-TBPKP) dapat dicetak dari daftar tagihan Anda.
-                Bukti transfer yang diunggah juga dapat dilihat oleh petugas loket.
-            </p>
             <button type="submit" class="btn btn-lime" style="width: 100%;">Bayar Lunas</button>
         </form>
 

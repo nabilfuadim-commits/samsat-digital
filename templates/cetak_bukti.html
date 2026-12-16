@@ -68,6 +68,21 @@
             letter-spacing: 0.3px;
             color: #000000;
         }
+        .pkb-status-band {
+            text-align: center;
+            border: 1.5px solid #000000;
+            padding: 7px 12px;
+            margin-bottom: 16px;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.3px;
+            text-transform: uppercase;
+            background-color: #ffffff;
+            color: #000000;
+        }
+        .pkb-status-band--belum {
+            border-style: dashed;
+        }
 
         /* JUDUL SEKSI DENGAN LENCANA ROMAWI HITAM (I, II, III) */
         .pkb-section-title {
@@ -343,13 +358,19 @@
         <!-- LEMBAR CETAK BUKTI PELUNASAN (e-TBPKP) -->
         <div id="lembar-bukti" class="invoice-sheet">
             <div class="pkb-top-meta">
-                <span>{{ b.TGL_TRANSAKSI }}</span>
+                <span>{{ b.TGL_TRANSAKSI or '-' }}</span>
                 <span>e-TBPKP &ndash; Info Layanan SAMSAT DIGITAL</span>
             </div>
 
             <div class="pkb-main-title">
                 <h1>INFORMASI PAJAK KENDARAAN BERMOTOR (PKB)</h1>
             </div>
+
+            {% if b.STATUS_BAYAR == 'Lunas' %}
+            <div class="pkb-status-band">Status: Lunas &mdash; Bukti Pelunasan Kewajiban Pembayaran (e-TBPKP)</div>
+            {% else %}
+            <div class="pkb-status-band pkb-status-band--belum">Status: {{ b.STATUS_BAYAR or 'Belum Lunas' }} &mdash; Lembar informasi tagihan, bukan bukti pelunasan</div>
+            {% endif %}
 
             <!-- I. IDENTITAS KENDARAAN & WAJIB PAJAK -->
             <div class="pkb-section-title">
@@ -380,7 +401,7 @@
                         <td class="lbl">Masa Berlaku Pajak</td>
                         <td class="val bold-val">{{ b.TAHUN_PAJAK }} (JT: {{ b.TGL_JATUH_TEMPO }})</td>
                         <td class="lbl">Tanggal Terakhir Bayar</td>
-                        <td class="val bold-val">{{ b.TGL_TRANSAKSI }}</td>
+                        <td class="val bold-val">{{ b.TGL_TRANSAKSI or '-' }}</td>
                     </tr>
                     <tr>
                         <td class="lbl">No. Transaksi</td>
@@ -394,7 +415,7 @@
             <!-- II. RINCIAN BIAYA PENETAPAN ULANG (1 TAHUNAN) -->
             <div class="pkb-section-title">
                 <span class="roman-badge">II</span>
-                <span>RINCIAN BIAYA PENETAPAN ULANG (1 TAHUNAN)</span>
+                <span>RINCIAN BIAYA PENETAPAN {% if b.STATUS_BAYAR == 'Lunas' %}DAN PELUNASAN{% else %}TAGIHAN{% endif %} (1 TAHUNAN)</span>
             </div>
             <table class="pkb-grid-table cost-table">
                 <thead>
@@ -446,7 +467,7 @@
                         <td class="col-amt">Rp 0</td>
                     </tr>
                     <tr class="total-row">
-                        <td colspan="2" class="total-label">TOTAL ESTIMASI &amp; PELUNASAN BIAYA 1 TAHUNAN :</td>
+                        <td colspan="2" class="total-label">TOTAL ESTIMASI &amp; {% if b.STATUS_BAYAR == 'Lunas' %}PELUNASAN{% else %}TAGIHAN{% endif %} BIAYA 1 TAHUNAN :</td>
                         <td class="total-val">Rp {{ "{:,.0f}".format(total).replace(',', '.') }}</td>
                     </tr>
                 </tbody>

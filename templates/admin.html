@@ -18,7 +18,7 @@
                 <button type="button" data-scroll="#manajemen-petugas-loket" class="btn btn-ghost">Kelola Petugas</button>
                 <button type="button" data-scroll="#bukti-transfer" class="btn btn-ghost">Pantau Bukti Transfer</button>
                 <button type="button" data-scroll="#master-wajib-pajak" class="btn btn-ghost">Data Wajib Pajak</button>
-                <a href="{{ url_for('portal_loket') }}" class="btn btn-dark btn-sm">Buka Portal Loket</a>
+                <a href="{{ url_for('portal_loket') }}" class="btn btn-dark">Buka Portal Loket</a>
             </div>
         </div>
 
@@ -421,7 +421,7 @@
             <span class="eyebrow">&bull; MASTER DATA</span>
             <h2>Daftar Wajib Pajak Terdaftar ({{ total_data }})</h2>
         </div>
-        <button type="button" class="btn btn-lime btn-sm" data-mode="tambah" data-anchor="master-wajib-pajak" onclick="bukaModalWajibPajak(this)">
+        <button type="button" class="btn btn-lime" data-mode="tambah" data-anchor="master-wajib-pajak" onclick="bukaModalWajibPajak(this)">
             <span>Tambah Wajib Pajak</span>
             <span class="arrow-circle"><svg class="icon-tabler" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></span>
         </button>
@@ -467,16 +467,16 @@
                         <strong>{{ wp.NO_HP }}</strong><br>
                         <span style="color: var(--text-muted);">{{ wp.EMAIL }}</span>
                     </td>
-                    <td>
-                        <div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center;">
-                            <a href="{{ url_for('portal_user', nik=wp.NIK) }}" class="btn btn-lime btn-sm">
-                                Lihat Tagihan <svg class="icon-tabler" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l14 0"/><path d="M13 18l6 -6"/><path d="M13 6l6 6"/></svg>
+                    <td class="aksi-sel">
+                        <div class="grup-aksi">
+                            <a href="{{ url_for('portal_user', nik=wp.NIK) }}" class="btn btn-lime btn-aksi">
+                                Lihat Tagihan <svg class="icon-tabler" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l14 0"/><path d="M13 18l6 -6"/><path d="M13 6l6 6"/></svg>
                             </a>
-                            <button type="button" class="btn btn-dark btn-sm" data-mode="edit" data-nik="{{ wp.NIK }}" data-nama="{{ wp.NAMA_LENGKAP }}" data-alamat="{{ wp.ALAMAT }}" data-no-hp="{{ wp.NO_HP }}" data-email="{{ wp.EMAIL }}" data-anchor="master-wajib-pajak" onclick="bukaModalWajibPajak(this)">Ubah</button>
-                            <button type="button" class="btn btn-ghost btn-sm" data-mode="tambah" data-nik="{{ wp.NIK }}" onclick="bukaModalKendaraan(this)">+ Kendaraan</button>
-                            <form action="{{ url_for('admin_hapus_wajib_pajak', nik=wp.NIK) }}" method="POST" style="margin: 0;" onsubmit="return confirm('Hapus wajib pajak NIK {{ wp.NIK }}? Data yang sudah memiliki kendaraan tidak dapat dihapus.');">
+                            <button type="button" class="btn btn-dark btn-aksi" data-mode="edit" data-nik="{{ wp.NIK }}" data-nama="{{ wp.NAMA_LENGKAP }}" data-alamat="{{ wp.ALAMAT }}" data-no-hp="{{ wp.NO_HP }}" data-email="{{ wp.EMAIL }}" data-anchor="master-wajib-pajak" onclick="bukaModalWajibPajak(this)">Ubah</button>
+                            <button type="button" class="btn btn-ghost btn-aksi" data-mode="tambah" data-nik="{{ wp.NIK }}" onclick="bukaModalKendaraan(this)">+ Kendaraan</button>
+                            <form action="{{ url_for('admin_hapus_wajib_pajak', nik=wp.NIK) }}" method="POST" onsubmit="return confirm('Hapus wajib pajak NIK {{ wp.NIK }}? Data yang sudah memiliki kendaraan tidak dapat dihapus.');">
                                 <input type="hidden" name="ANCHOR" value="master-wajib-pajak">
-                                <button type="submit" class="btn btn-red btn-sm">Hapus</button>
+                                <button type="submit" class="btn btn-red btn-aksi">Hapus</button>
                             </form>
                         </div>
                     </td>
@@ -556,29 +556,31 @@
                     <td><span class="pill pill-amber">{{ pj.jumlah_kendaraan }} Unit</span></td>
                     <td style="font-size: 12.5px;">
                         {% for k in kendaraan_jamak_list if k.NIK == pj.NIK %}
-                        <div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 5px 0; {% if not loop.last %}border-bottom: 1px solid var(--border-light);{% endif %}">
-                            <span><strong>{{ k.NO_POLISI }}</strong><br><span style="color: var(--text-muted);">{{ k.MERK_TIPE }} ({{ k.TAHUN_PEMBUATAN }})</span></span>
+                        <div class="kendaraan-item{% if not loop.last %} kendaraan-item--garis{% endif %}">
+                            <span class="kendaraan-info"><strong>{{ k.NO_POLISI }}</strong><br><span style="color: var(--text-muted);">{{ k.MERK_TIPE }} ({{ k.TAHUN_PEMBUATAN }})</span></span>
                             {% if k.STATUS_CEK_FISIK == 'Tervalidasi' %}
                                 <span class="pill pill-green">{{ k.STATUS_CEK_FISIK }}</span>
                             {% else %}
                                 <span class="pill pill-amber">{{ k.STATUS_CEK_FISIK or 'Menunggu Validasi' }}</span>
                             {% endif %}
-                            <button type="button" class="btn btn-dark btn-sm" data-mode="edit" data-nopol="{{ k.NO_POLISI }}" data-kode-jenis="{{ k.KODE_JENIS }}" data-nik="{{ k.NIK }}" data-no-rangka="{{ k.NO_RANGKA }}" data-no-mesin="{{ k.NO_MESIN }}" data-merk-tipe="{{ k.MERK_TIPE }}" data-tahun-pembuatan="{{ k.TAHUN_PEMBUATAN }}" data-masa-berlaku-stnk="{{ k.MASA_BERLAKU_STNK or '' }}" data-status="{{ k.STATUS_CEK_FISIK or 'Menunggu Validasi' }}" onclick="bukaModalKendaraan(this)">Ubah</button>
-                            <form action="{{ url_for('admin_hapus_kendaraan', no_polisi=k.NO_POLISI) }}" method="POST" style="margin: 0;" onsubmit="return confirm('Hapus kendaraan {{ k.NO_POLISI }}? Kendaraan yang sudah memiliki riwayat penetapan pajak tidak dapat dihapus.');">
-                                <button type="submit" class="btn btn-red btn-sm">Hapus</button>
-                            </form>
+                            <span class="kendaraan-aksi">
+                                <button type="button" class="btn btn-dark btn-aksi" data-mode="edit" data-nopol="{{ k.NO_POLISI }}" data-kode-jenis="{{ k.KODE_JENIS }}" data-nik="{{ k.NIK }}" data-no-rangka="{{ k.NO_RANGKA }}" data-no-mesin="{{ k.NO_MESIN }}" data-merk-tipe="{{ k.MERK_TIPE }}" data-tahun-pembuatan="{{ k.TAHUN_PEMBUATAN }}" data-masa-berlaku-stnk="{{ k.MASA_BERLAKU_STNK or '' }}" data-status="{{ k.STATUS_CEK_FISIK or 'Menunggu Validasi' }}" onclick="bukaModalKendaraan(this)">Ubah</button>
+                                <form action="{{ url_for('admin_hapus_kendaraan', no_polisi=k.NO_POLISI) }}" method="POST" onsubmit="return confirm('Hapus kendaraan {{ k.NO_POLISI }}? Kendaraan yang sudah memiliki riwayat penetapan pajak tidak dapat dihapus.');">
+                                    <button type="submit" class="btn btn-red btn-aksi">Hapus</button>
+                                </form>
+                            </span>
                         </div>
                         {% else %}
                         <span style="color: var(--text-muted);">{{ pj.daftar_nopol }}</span>
                         {% endfor %}
                     </td>
-                    <td>
-                        <div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center;">
-                            <a href="{{ url_for('portal_user', nik=pj.NIK) }}" class="btn btn-lime btn-sm">
-                                Lihat Tagihan <svg class="icon-tabler" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l14 0"/><path d="M13 18l6 -6"/><path d="M13 6l6 6"/></svg>
+                    <td class="aksi-sel">
+                        <div class="grup-aksi">
+                            <a href="{{ url_for('portal_user', nik=pj.NIK) }}" class="btn btn-lime btn-aksi">
+                                Lihat Tagihan <svg class="icon-tabler" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l14 0"/><path d="M13 18l6 -6"/><path d="M13 6l6 6"/></svg>
                             </a>
-                            <button type="button" class="btn btn-dark btn-sm" data-mode="tambah" data-nik="{{ pj.NIK }}" onclick="bukaModalKendaraan(this)">+ Kendaraan</button>
-                            <button type="button" class="btn btn-ghost btn-sm" data-mode="edit" data-nik="{{ pj.NIK }}" data-nama="{{ pj.NAMA_LENGKAP }}" data-alamat="{{ pj.ALAMAT }}" data-no-hp="{{ pj.NO_HP }}" data-email="{{ pj.EMAIL }}" data-anchor="pemilik-jamak" onclick="bukaModalWajibPajak(this)">Ubah Pemilik</button>
+                            <button type="button" class="btn btn-dark btn-aksi" data-mode="tambah" data-nik="{{ pj.NIK }}" onclick="bukaModalKendaraan(this)">+ Kendaraan</button>
+                            <button type="button" class="btn btn-ghost btn-aksi" data-mode="edit" data-nik="{{ pj.NIK }}" data-nama="{{ pj.NAMA_LENGKAP }}" data-alamat="{{ pj.ALAMAT }}" data-no-hp="{{ pj.NO_HP }}" data-email="{{ pj.EMAIL }}" data-anchor="pemilik-jamak" onclick="bukaModalWajibPajak(this)">Ubah Pemilik</button>
                         </div>
                     </td>
                 </tr>

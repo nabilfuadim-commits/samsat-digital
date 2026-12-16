@@ -680,6 +680,88 @@ header {
     box-shadow: 0 6px 14px rgba(9, 37, 28, 0.18);
 }
 
+.btn-sm .arrow-circle {
+    width: 20px;
+    height: 20px;
+}
+
+/* ==========================================================================
+   GRUP TOMBOL AKSI DALAM TABEL (CRUD ADMIN)
+   Satu baris aksi yang rapi: tinggi & padding seragam, tanpa bayangan besar,
+   dan tombol hapus dibedakan dari aksi utama lewat tint merah lembut.
+   ========================================================================== */
+.grup-aksi {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.grup-aksi form,
+.kendaraan-aksi form {
+    margin: 0;
+    display: inline-flex;
+}
+
+.btn-aksi {
+    min-height: 32px;
+    padding: 7px 12px;
+    font-size: 12px;
+    line-height: 1.2;
+    white-space: nowrap;
+    box-shadow: none;
+    flex: 0 0 auto;
+}
+
+.btn-aksi svg {
+    flex-shrink: 0;
+}
+
+td.aksi-sel {
+    min-width: 202px;
+}
+
+.grup-aksi .btn-red,
+.kendaraan-aksi .btn-red {
+    background-color: rgba(176, 58, 46, 0.08);
+    color: #A93226;
+    border-color: rgba(176, 58, 46, 0.38);
+    box-shadow: none;
+}
+
+.grup-aksi .btn-red:hover,
+.kendaraan-aksi .btn-red:hover {
+    background-color: #B03A2E;
+    color: #FFFFFF;
+    border-color: #B03A2E;
+    box-shadow: none;
+}
+
+.kendaraan-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    padding: 7px 0;
+}
+
+.kendaraan-item--garis {
+    border-bottom: 1px solid var(--border-light);
+}
+
+.kendaraan-info {
+    flex: 1 1 150px;
+    min-width: 140px;
+    line-height: 1.45;
+}
+
+.kendaraan-aksi {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+}
+
 .arrow-circle {
     display: inline-flex;
     align-items: center;

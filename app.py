@@ -478,9 +478,93 @@ def cetak_bukti_bayar(no_transaksi):
     return render_template('cetak_bukti.html', b=bukti)
 
 
-# ==============================================================================
-# 2. PORTAL PETUGAS LOKET (DFD 1.2.2, 1.3.1-1.3.3, 1.4.1-1.4.3)
-# ==============================================================================
+# Proses pembayaran dari portal wajib pajak: unggah bukti transfer (opsional),
+# status menjadi Lunas sehingga e-TBPKP dapat langsung dicetak oleh wajib
+# pajak dan bukti fotonya dapat diakses petugas loket.
+@app.route('/user/bayar/<path:no_transaksi>', methods=['POST'])
+def user_bayar_lunas(no_transaksi):
+    no_transaksi = unquote(unquote(no_transaksi)).strip()
+    nik_form = request.form.get('NIK', '').strip()
+
+    def redirect_user(nik):
+        return redirect(url_for('portal_user', nik=nik) + '#cek-tagihan') if nik else redirect(url_for('portal_user'))
+
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("""
+                SELECT b.STATUS_BAYAR, w.NIK, k.NO_POLISI
+                FROM pembayaran_dan_denda b
+                JOIN penetapan_pajak_tahunan p ON b.ID_PENETAPAN = p.ID_PENETAPAN
+                JOIN kendaraan k ON p.NO_POLISI = k.NO_POLISI
+                JOIN wajib_pajak w ON k.NIK = w.NIK
+                WHERE b.NO_TRANSAKSI = %s
+            """, (no_transaksi,))
+            transaksi = cursor.fetchone()
+    finally:
+        conn.close()
+
+    if not transaksi:
+        flash(f"Transaksi #{no_transaksi} tidak ditemukan.", 'error')
+        return redirect_user(nik_form)
+
+    nik_tujuan = transaksi['NIK'] or nik_form
+    if transaksi['STATUS_BAYAR'] == 'Lunas':
+        flash(f"Tagihan kendaraan {transaksi['NO_POLISI']} sudah berstatus Lunas. Bukti bayar dapat dicetak dari daftar tagihan Anda.", 'success')
+        return redirect_user(nik_tujuan)
+
+    url_foto = None
+    file = request.files.get('bukti_foto')
+    if file and file.filename:
+        if not allowed_file(file.filename):
+            flash("Format bukti transfer tidak didukung. Gunakan file JPG, PNG, atau WEBP (maks. 5 MB).", 'error')
+            return redirect_user(nik_tujuan)
+        stamp = datetime.now().strftime('%Y%m%d%H%M%S')
+        unik = uuid.uuid4().hex[:6].upper()
+        try:
+            hasil_upload = cloudinary.uploader.upload(
+                file,
+                folder="samsat_bukti_bayar",
+                public_id=f"BUKTI_{no_transaksi}_{stamp}_{unik}",
+                resource_type="image"
+            )
+            url_foto = hasil_upload.get('secure_url')
+        except Exception as e:
+            flash(f"Gagal mengunggah bukti transfer: {str(e)}", 'error')
+            return redirect_user(nik_tujuan)
+
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            if url_foto:
+                cursor.execute("""
+                    UPDATE pembayaran_dan_denda
+                    SET STATUS_BAYAR = 'Lunas', TGL_TRANSAKSI = NOW(), BUKTI_FOTO = %s
+                    WHERE NO_TRANSAKSI = %s AND STATUS_BAYAR <> 'Lunas'
+                """, (url_foto, no_transaksi))
+            else:
+                cursor.execute("""
+                    UPDATE pembayaran_dan_denda
+                    SET STATUS_BAYAR = 'Lunas', TGL_TRANSAKSI = NOW()
+                    WHERE NO_TRANSAKSI = %s AND STATUS_BAYAR <> 'Lunas'
+                """, (no_transaksi,))
+            if cursor.rowcount == 0:
+                conn.rollback()
+                flash(f"Tagihan kendaraan {transaksi['NO_POLISI']} sudah berstatus Lunas.", 'success')
+                return redirect_user(nik_tujuan)
+        conn.commit()
+        flash(
+            f"Pembayaran kendaraan {transaksi['NO_POLISI']} berhasil dilunasi. "
+            f"Bukti bayar (e-TBPKP) dapat dicetak dari daftar tagihan Anda.",
+            'success'
+        )
+    except Exception as e:
+        conn.rollback()
+        flash(f"Gagal melunasi pembayaran: {str(e)}", 'error')
+    finally:
+        conn.close()
+
+    return redirect_user(nik_tujuan)
 @app.route('/loket')
 @role_required(['loket', 'admin'])
 def portal_loket():

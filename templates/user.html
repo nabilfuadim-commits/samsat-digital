@@ -193,6 +193,8 @@
         data-tahun="{{ t.TAHUN_PAJAK }}"
         data-kode="{{ t.KODE_BAYAR }}"
         data-total="{{ '{:,.0f}'.format(total) }}"
+        data-transaksi="{{ t.NO_TRANSAKSI }}"
+        data-nik="{{ profil.NIK }}"
         onclick="bukaModalBayar(this)">
     <span>Bayar Sekarang</span>
     <svg class="arrow-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -569,6 +571,20 @@
     }
 </style>
 
+        <!-- Unggah bukti transfer & selesaikan pembayaran -->
+        <form id="formBayarLunas" action="#" method="POST" enctype="multipart/form-data" style="margin-top: 18px; border-top: 1px solid var(--border-light); padding-top: 16px;">
+            <input type="hidden" name="NIK" id="bayar-nik" value="">
+            <div class="form-group" style="margin-bottom: 10px;">
+                <label for="bayarBuktiFoto">Bukti Transfer (JPG/PNG/WEBP, maks. 5 MB)</label>
+                <input type="file" id="bayarBuktiFoto" name="bukti_foto" accept=".png,.jpg,.jpeg,.webp">
+            </div>
+            <p style="font-size: 12px; color: var(--text-muted); line-height: 1.5; margin-bottom: 14px;">
+                Setelah pembayaran lunas, bukti bayar (e-TBPKP) dapat dicetak dari daftar tagihan Anda.
+                Bukti transfer yang diunggah juga dapat dilihat oleh petugas loket.
+            </p>
+            <button type="submit" class="btn btn-lime" style="width: 100%;">Bayar Lunas</button>
+        </form>
+
     </div>
 
 <style>
@@ -631,19 +647,26 @@ function filterBerita(kategori, tombolAktif) {
     });
 }
 
-let dataTagihanAktif = { kode: '', nopol: '', tahun: '', total: '' };
+let dataTagihanAktif = { kode: '', nopol: '', tahun: '', total: '', transaksi: '', nik: '' };
 
 function bukaModalBayar(btn) {
     dataTagihanAktif = {
         kode: btn.getAttribute('data-kode'),
         nopol: btn.getAttribute('data-nopol'),
         tahun: btn.getAttribute('data-tahun'),
-        total: btn.getAttribute('data-total')
+        total: btn.getAttribute('data-total'),
+        transaksi: btn.getAttribute('data-transaksi'),
+        nik: btn.getAttribute('data-nik')
     };
 
     document.getElementById('bayar-judul').textContent = `Bayar Pajak ${dataTagihanAktif.nopol} (${dataTagihanAktif.tahun})`;
     document.getElementById('bayar-total').textContent = `Rp ${dataTagihanAktif.total}`;
     document.getElementById('qris-ref').textContent = dataTagihanAktif.kode;
+
+    const formBayar = document.getElementById('formBayarLunas');
+    formBayar.action = '/user/bayar/' + encodeURIComponent(dataTagihanAktif.transaksi || '');
+    document.getElementById('bayar-nik').value = dataTagihanAktif.nik || '';
+    document.getElementById('bayarBuktiFoto').value = '';
 
     const tombolPertama = document.querySelector('#tab-metode .btn');
     pilihMetode('qris', tombolPertama);

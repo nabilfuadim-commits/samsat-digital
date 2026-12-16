@@ -416,9 +416,15 @@
                             <button type="submit" class="btn btn-lime btn-sm file-submit-btn" disabled>Sah-kan Lunas</button>
                         </form>
                         {% elif p.STATUS_BAYAR == 'Lunas' %}
-                        <a href="{{ url_for('cetak_bukti_bayar', no_transaksi=p.NO_TRANSAKSI) }}" target="_blank" class="btn btn-dark btn-sm">
-                            Cetak e-TBPKP
-                        </a>
+                        <div class="grup-aksi">
+                            <a href="{{ url_for('cetak_bukti_bayar', no_transaksi=p.NO_TRANSAKSI) }}" target="_blank" class="btn btn-dark btn-aksi">
+                                Cetak e-TBPKP
+                            </a>
+                            {% if p.BUKTI_FOTO %}
+                            {% set bukti_url = p.BUKTI_FOTO if p.BUKTI_FOTO.startswith('http') else url_for('static', filename='uploads/bukti/' ~ p.BUKTI_FOTO) %}
+                            <a href="{{ bukti_url }}" target="_blank" class="btn btn-ghost btn-aksi">Lihat Bukti</a>
+                            {% endif %}
+                        </div>
                         {% endif %}
                     </td>
                 </tr>
